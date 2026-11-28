@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>letterflow · Entwurf C Briefpapier</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f6f1e7;--sheet:#fffdf8;--ink:#1f2a44;--muted:#7a7468;--line:#e4dccb;--stamp:#c2410c;--stamp-soft:#fbe7dc;--green:#3f6212;--green-soft:#ecf3df}
+*{box-sizing:border-box}body{margin:0;background:#bdb6a8;font:15px/1.5 "Instrument Sans",system-ui,sans-serif;color:var(--ink)}
+.screen{width:1440px;height:900px;margin:0 auto 40px;background:var(--paper);overflow:hidden;position:relative}
+
+header{display:flex;align-items:center;padding:22px 56px;border-bottom:1px solid var(--line);position:relative}
+.brand{font:600 26px "Fraunces",serif;letter-spacing:-.01em}.brand em{color:var(--stamp);font-style:normal}
+header nav{margin:0 auto;display:flex;gap:30px;font-weight:500}
+header nav a{color:var(--muted);text-decoration:none}header nav a.on{color:var(--ink);border-bottom:2px solid var(--ink);padding-bottom:3px}
+header .u{color:var(--muted);font-size:13px;display:flex;gap:14px;align-items:center}
+.stamp-env{border:2px solid var(--stamp);color:var(--stamp);font:600 11px "Instrument Sans";letter-spacing:.12em;padding:2px 8px;transform:rotate(-3deg);text-transform:uppercase}
+.wrap{padding:34px 56px;position:relative}
+h1{font:600 40px/1.1 "Fraunces",serif;margin:0 0 6px;letter-spacing:-.02em}
+.lede{color:var(--muted);font-size:16px;margin:0 0 28px;max-width:700px}
+.today{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:34px}
+.todo{background:var(--sheet);border:1px solid var(--line);padding:18px 22px;position:relative}
+.todo .n{font:700 44px/1 "Fraunces",serif}.todo .l{font-weight:600;margin-top:4px}.todo .s{color:var(--muted);font-size:13px}
+.todo.hot{border-color:#e9b89c}.todo.hot .n{color:var(--stamp)}
+.todo a{position:absolute;right:20px;bottom:16px;color:var(--ink);font-weight:600;font-size:13px}
+h2{font:600 22px "Fraunces",serif;margin:0 0 14px}
+.envs{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.env{background:var(--sheet);border:1px solid var(--line);height:220px;position:relative;padding:22px 24px;box-shadow:0 2px 0 var(--line),0 12px 24px -16px rgba(60,40,10,.35);overflow:hidden}
+.env::after{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(90deg,var(--stamp) 0 18px,transparent 18px 26px,#1f2a44 26px 44px,transparent 44px 52px);opacity:.75}
+.env .pm{position:absolute;right:22px;top:24px;width:74px;height:88px;border:2px dashed var(--line);display:grid;place-items:center;text-align:center;font-size:11px;color:var(--muted);background:var(--paper)}
+.env .pm b{display:block;font:700 30px/1 "Fraunces",serif;color:var(--stamp)}
+.env .pm.calm b{color:var(--ink)}
+.env h3{font:600 21px/1.2 "Fraunces",serif;margin:10px 0 4px;max-width:250px}
+.env .seg{color:var(--muted);font-size:13px;max-width:260px}
+.route{position:absolute;left:24px;right:24px;bottom:22px}
+.route .bar{display:flex;height:8px;border-radius:2px;overflow:hidden;background:var(--line)}
+.route .bar i{display:block}
+.route .lg{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:6px}
+.badge{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border:1px solid currentColor}
+.badge.g{color:var(--green)}.badge.m{color:var(--muted)}.badge.r{color:var(--stamp)}
+/* detail */
+.dgrid{display:grid;grid-template-columns:1fr 600px 320px;gap:34px;padding:28px 56px}
+.dossier h1{font-size:34px}
+.dossier .meta{color:var(--muted);font-size:14px;margin-bottom:18px}
+.dossier h4{font:600 13px "Instrument Sans";letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:20px 0 8px}
+.journey{border-left:2px solid var(--line);margin-left:6px;padding-left:18px}
+.journey div{position:relative;padding:4px 0 10px;font-size:14px}
+.journey div::before{content:"";position:absolute;left:-25px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.journey div.now::before{background:var(--stamp);box-shadow:0 0 0 4px var(--stamp-soft)}
+.journey div.next::before{background:var(--paper);border:2px solid var(--line)}
+.journey small{display:block;color:var(--muted);font-size:12px}
+.sheet{background:var(--sheet);height:800px;box-shadow:0 1px 0 var(--line),0 24px 40px -20px rgba(60,40,10,.45);padding:52px 60px;font:15px/1.6 "Source Serif 4",serif;position:relative}
+.sheet .from{font:11px "Instrument Sans";color:var(--muted);border-bottom:1px solid var(--line);display:inline-block;padding-bottom:2px;margin-bottom:8px}
+.sheet .to{margin-bottom:34px}
+.sheet .date{text-align:right;margin-bottom:20px;color:var(--muted)}
+.sheet p{margin:0 0 12px}
+.sheet u{text-decoration:none;border-bottom:2px solid #e9b89c}
+.sheet .ann{position:absolute;right:-13px;width:24px;height:24px;font-size:10.5px !important;border-radius:50%;background:var(--stamp);color:#fff;font:600 12px "Instrument Sans";display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.sheet .qr{position:absolute;right:60px;bottom:96px;width:70px;height:70px;background:repeating-conic-gradient(var(--ink) 0 25%,#fff 0 50%) 0 0/17.5px 17.5px;border:5px solid #fff;outline:1px solid var(--line)}
+.sheet .foot{position:absolute;left:60px;right:60px;bottom:30px;font:10.5px/1.45 "Instrument Sans";color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+.margin .note{background:var(--sheet);border:1px solid var(--line);padding:12px 14px;margin-bottom:12px;font-size:13.5px;position:relative}
+.margin .note b.n{position:absolute;left:-14px;top:10px;width:26px;height:26px;border-radius:50%;background:var(--stamp);color:#fff;font-size:11.5px;display:grid;place-items:center}
+.margin .note small{display:block;color:var(--muted);margin-top:4px;font-size:12px}
+.margin .note .k{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--green)}
+.decide{background:var(--ink);color:#f6f1e7;padding:18px 20px;margin-top:18px}
+.decide h5{font:600 18px "Fraunces",serif;margin:0 0 4px}
+.decide p{font-size:12.5px;color:#c8c3b7;margin:0 0 14px}
+.decide .b{display:block;text-align:center;padding:10px;font-weight:600;margin-bottom:8px;border:1px solid #f6f1e7}
+.decide .b.p{background:var(--stamp);border-color:var(--stamp);color:#fff}
+.checks{font-size:12.5px;color:#c8c3b7;margin-top:10px}.checks div::before{content:"✓  ";color:#a3e635}
+</style></head><body>
+
+<section class="screen" id="s1">
+ <header><span class="brand">letter<em>flow</em></span>
+  <nav><a class="on" href="#">Schreibtisch</a><a href="#">Kampagnen</a><a href="#">Poststelle</a><a href="#">Systeme</a></nav>
+  <span class="u"><span class="stamp-env">Staging</span>Erika M.</span></header>
+ <div class="wrap">
+  <h1>Guten Abend, Erika.</h1>
+  <p class="lede">Sieben Vorgänge liegen auf deinem Schreibtisch. Alles andere erledigen Agent und Kette, bis du wieder gefragt bist.</p>
+  <div class="today">
+   <div class="todo"><div class="n">3</div><div class="l">Leads prüfen</div><div class="s">Passt die Firma? Sind die Belege tragfähig?</div><a href="#">Ansehen →</a></div>
+   <div class="todo"><div class="n">2</div><div class="l">Seiten gegenlesen</div><div class="s">Persönliche Landingpages, Revision freigeben</div><a href="#">Ansehen →</a></div>
+   <div class="todo hot"><div class="n">2</div><div class="l">Briefe unterschreiben</div><div class="s">Das PDF, das zur Post geht</div><a href="#">Ansehen →</a></div>
+  </div>
+  <h2>Kampagnen</h2>
+  <div class="envs">
+   <div class="env"><span class="badge g">aktiv</span><div class="pm"><div><b>4</b>warten</div></div>
+    <h3>Steuerkanzleien Süd</h3><div class="seg">Kanzleien mit Mandantenportal, 5–50 Mitarbeitende · Angebot DSB</div>
+    <div class="route"><div class="bar"><i style="width:12%;background:#c9c0ac"></i><i style="width:10%;background:var(--stamp)"></i><i style="width:22%;background:#8a93a8"></i><i style="width:16%;background:#4b5878"></i><i style="width:40%;background:var(--ink)"></i></div>
+     <div class="lg"><span>48 Leads</span><span>19 bei der Post</span><span>5 Aufrufe per QR</span></div></div></div>
+   <div class="env"><span class="badge g">aktiv</span><div class="pm"><div><b>3</b>warten</div></div>
+    <h3>Handwerk Digital</h3><div class="seg">Betriebe mit Online-Terminbuchung · Angebot Managed</div>
+    <div class="route"><div class="bar"><i style="width:30%;background:#c9c0ac"></i><i style="width:20%;background:var(--stamp)"></i><i style="width:30%;background:#8a93a8"></i><i style="width:20%;background:var(--ink)"></i></div>
+     <div class="lg"><span>21 Leads</span><span>4 bei der Post</span><span>1 Aufruf</span></div></div></div>
+   <div class="env"><span class="badge m">pausiert</span><div class="pm calm"><div><b>0</b>warten</div></div>
+    <h3>Agenturen Q4</h3><div class="seg">Automatisierungs-Agenturen · Angebot SaaS</div>
+    <div class="route"><div class="bar"><i style="width:15%;background:#c9c0ac"></i><i style="width:85%;background:var(--ink)"></i></div>
+     <div class="lg"><span>12 Leads</span><span>10 bei der Post</span><span>2 Aufrufe</span></div></div></div>
+  </div>
+ </div>
+</section>
+
+<section class="screen" id="s2">
+ <header><span class="brand">letter<em>flow</em></span>
+  <nav><a href="#">Schreibtisch</a><a class="on" href="#">Kampagnen</a><a href="#">Poststelle</a><a href="#">Systeme</a></nav>
+  <span class="u"><span class="stamp-env">Staging</span>Erika M.</span></header>
+ <div class="dgrid">
+  <div class="dossier">
+   <div style="color:var(--muted);font-size:13px;margin-bottom:10px">← Steuerkanzleien Süd</div>
+   <span class="badge r">Brief wartet auf dich</span>
+   <h1 style="margin-top:10px">Beispiel Kanzlei GmbH</h1>
+   <div class="meta">beispiel-kanzlei.example · Musterstadt</div>
+   <h4>Warum diese Firma</h4>
+   <div style="font-size:14px">Mandantenportal und Online-Terminbuchung, aber kein benannter Datenschutzbeauftragter.</div>
+   <h4>Weg des Briefs</h4>
+   <div class="journey">
+    <div>Gefunden<small>27.11. · agent:recherche</small></div>
+    <div>Lead freigegeben<small>27.11. · human:erika</small></div>
+    <div>Seite Rev. 2 freigegeben<small>28.11. 18:40 · human:erika</small></div>
+    <div class="now">Brief zur Unterschrift<small>PDF 3f9a1c…e2 · seit 19:02</small></div>
+    <div class="next">Poststelle (Pingen)<small>nach deiner Freigabe</small></div>
+   </div>
+  </div>
+  <div class="sheet">
+   <div class="from">Max Muster · Beispielstraße 2 · 80333 Musterstadt</div>
+   <div class="to">Beispiel Kanzlei GmbH<br>Musterweg 1<br>80331 Musterstadt</div>
+   <div class="date">Musterstadt, 28. November 2026</div>
+   <p><b>Ihr Mandantenportal und der Datenschutz</b></p>
+   <p>Sehr geehrte Damen und Herren,</p>
+   <p>auf Ihrer Website bieten Sie <u>ein Mandantenportal mit Login</u> an.<span class="ann" style="top:306px">B1</span> Im Impressum ist bisher <u>kein Datenschutzbeauftragter genannt</u>.<span class="ann" style="top:331px">B2</span></p>
+   <p>Für Kanzleien mit Portal ist das ein häufiger blinder Fleck: Mandantendaten liegen online, die Zuständigkeit ist aber nicht geregelt.</p>
+   <p>Wir haben Ihnen eine kurze Seite vorbereitet, die zeigt, was das konkret für Ihre Kanzlei bedeutet und wie wir Sie als externer DSB entlasten.</p>
+   <p>Scannen Sie den QR-Code oder besuchen Sie beispiel-dsb.example/beispiel-kanzlei.</p>
+   <p>Mit freundlichen Grüßen<br>Max Muster</p>
+   <div class="qr"></div>
+   <div class="foot">Ihre Anschrift stammt aus dem Impressum Ihrer Website. Widerspruch jederzeit an widerspruch@beispiel-dsb.example. Datenschutzhinweise: beispiel-dsb.example/datenschutz</div>
+  </div>
+  <div class="margin">
+   <h4 style="font:600 13px 'Instrument Sans';letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:46px 0 14px">Randnotizen</h4>
+   <div class="note"><b class="n">B1</b><span class="k">Fakt</span><br>Mandantenportal unter /portal mit Login<small>beispiel-kanzlei.example/portal · 27.11.</small></div>
+   <div class="note"><b class="n">B2</b><span class="k">Fakt</span><br>Impressum nennt keinen DSB<small>beispiel-kanzlei.example/impressum · 27.11.</small></div>
+   <div class="decide"><h5>Unterschreiben?</h5><p>Freigegeben wird genau dieses PDF. Danach geht es in die Poststelle.</p>
+    <span class="b p">Brief freigeben</span><span class="b">Ablehnen …</span>
+    <div class="checks"><div>Interessenabwägung v2</div><div>Seite online</div><div>Anschrift geprüft</div></div></div>
+  </div>
+ </div>
+</section>
+</body></html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>letterflow · Entwurf B Freigabe-Posteingang</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Serif:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffffff;--soft:#f6f7f9;--text:#1a1d23;--muted:#6b7280;--line:#e5e7eb;--accent:#0f766e;--accent-soft:#e6f4f2;--wait:#b45309;--bad:#b91c1c;--ok:#047857}
+*{box-sizing:border-box}body{margin:0;background:#c8ccd2;font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;color:var(--text)}
+.screen{width:1440px;height:900px;margin:0 auto 40px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.bar{height:52px;display:flex;align-items:center;gap:22px;padding:0 20px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:16px;display:flex;gap:8px;align-items:center}.brand i{font-style:normal;color:var(--accent)}
+.bar nav{display:flex;gap:4px}.bar nav a{padding:6px 12px;border-radius:6px;color:var(--muted);text-decoration:none;font-weight:500}
+.bar nav a.on{background:var(--accent-soft);color:var(--accent)}
+.bar nav a b{background:var(--accent);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px;margin-left:6px}
+.bar .r{margin-left:auto;display:flex;gap:14px;align-items:center;color:var(--muted);font-size:13px}
+.stg{border:1px dashed var(--wait);color:var(--wait);border-radius:5px;padding:2px 8px;font-size:12px;font-weight:600}
+.body{flex:1;display:grid;grid-template-columns:360px 1fr;min-height:0}
+.queue{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--soft)}
+.filters{padding:12px 14px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:#fff}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12.5px;color:var(--muted);background:#fff}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);font-weight:600}
+.grp{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:12px 16px 6px;display:flex;justify-content:space-between}
+.item{padding:10px 16px;border-bottom:1px solid var(--line);background:#fff;display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+.item b{font-weight:600}.item .t{color:var(--muted);font-size:12px;text-align:right}
+.item .s{grid-column:1/3;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item.on{background:#fff;box-shadow:inset 3px 0 0 var(--accent);background:var(--accent-soft)}
+.item .k{font-size:11px;font-weight:600;border-radius:4px;padding:0 6px;margin-right:6px}
+.k.l{background:#eef2ff;color:#4338ca}.k.p{background:#fef3c7;color:#92400e}.k.b{background:#e6f4f2;color:var(--accent)}
+.pane{display:flex;flex-direction:column;min-height:0}
+.ph{padding:16px 24px 0;border-bottom:1px solid var(--line)}
+.ph h1{margin:0;font-size:20px}.ph .sub{color:var(--muted);margin:2px 0 12px}
+.tabs{display:flex;gap:20px}.tabs a{padding:8px 0;color:var(--muted);text-decoration:none;font-weight:500;border-bottom:2px solid transparent}
+.tabs a.on{color:var(--text);border-color:var(--accent)}
+.stage{flex:1;background:#eef0f3;display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:26px;min-height:0;overflow:hidden}
+.a4{width:420px;height:594px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:38px 40px;font:11px/1.55 "IBM Plex Serif",serif;position:relative}
+.a4 .from{font-size:8px;color:var(--muted);border-bottom:1px solid #ddd;padding-bottom:2px;margin-bottom:6px;width:60%}
+.a4 .to{margin-bottom:26px}
+.a4 .date{text-align:right;margin-bottom:14px}
+.a4 p{margin:0 0 9px}
+.a4 mark{background:#d1f0ea;padding:0 2px}
+.a4 .qr{position:absolute;right:40px;bottom:70px;width:56px;height:56px;background:repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/14px 14px;border:4px solid #fff;outline:1px solid #ddd}
+.a4 .foot{position:absolute;left:40px;right:40px;bottom:22px;font:7.5px/1.4 "IBM Plex Sans",sans-serif;color:var(--muted);border-top:1px solid #eee;padding-top:5px}
+.side{width:330px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.ev{display:flex;gap:8px;padding:5px 0;font-size:13px}.ev code{font:500 11.5px "IBM Plex Mono",monospace;background:#d1f0ea;color:var(--accent);border-radius:4px;padding:1px 5px;height:fit-content}
+.chk{font-size:13px;display:flex;flex-direction:column;gap:5px}.chk span::before{content:"✓ ";color:var(--ok);font-weight:700}
+.chk span.x::before{content:"! ";color:var(--wait)}
+.actionbar{border-top:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:10px;background:#fff}
+.btn{border-radius:7px;padding:8px 16px;font-weight:600;border:1px solid var(--line);background:#fff}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.d{color:var(--bad);border-color:#f1c4c4}
+kbd{font:500 11px "IBM Plex Mono",monospace;border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-left:8px;opacity:.7}
+.actionbar .hint{margin-left:auto;color:var(--muted);font-size:12.5px}
+/* browser frame */
+.browser{width:520px;height:594px;background:#fff;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.12);overflow:hidden;display:flex;flex-direction:column}
+.browser .url{height:34px;background:#f1f3f5;display:flex;align-items:center;gap:6px;padding:0 12px;font:12px "IBM Plex Mono",monospace;color:var(--muted)}
+.browser .url i{width:9px;height:9px;border-radius:50%;background:#d1d5db;display:inline-block}
+.browser .url span{margin-left:10px;background:#fff;border-radius:5px;padding:3px 10px;flex:1}
+.lp{padding:28px 32px;overflow:hidden}
+.lp .eyebrow{color:var(--accent);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.lp h2{font-size:24px;line-height:1.2;margin:6px 0 10px}
+.lp p{color:#374151;margin:0 0 10px}
+.lp .obs{border-left:3px solid var(--accent);padding:6px 12px;background:var(--soft);margin-bottom:8px;font-size:13px}
+.lp .obs code{font:500 11px "IBM Plex Mono",monospace;color:var(--accent)}
+.lp .cta{display:inline-block;margin-top:8px;background:var(--accent);color:#fff;border-radius:7px;padding:9px 16px;font-weight:600}
+.diff{font-size:12.5px}.diff del{color:var(--bad);background:#fdecec}.diff ins{color:var(--ok);background:#e7f7ef;text-decoration:none}
+</style></head><body>
+
+<section class="screen" id="s1">
+ <div class="bar"><span class="brand"><i>✉</i>letterflow</span>
+  <nav><a class="on" href="#">Posteingang<b>7</b></a><a href="#">Kampagnen</a><a href="#">Versand</a><a href="#">Systeme</a></nav>
+  <div class="r"><span class="stg">Pingen Staging</span><span>Erika M.</span></div></div>
+ <div class="body">
+  <div class="queue">
+   <div class="filters"><span class="chip on">Alle 7</span><span class="chip">Leads 3</span><span class="chip">Seiten 2</span><span class="chip">Briefe 2</span><span class="chip">Steuerkanzleien Süd ▾</span></div>
+   <div class="grp"><span>Briefe</span><span>2</span></div>
+   <div class="item on"><b>Beispiel Kanzlei GmbH</b><span class="t">19:02</span><span class="s"><span class="k b">Brief</span>Ihr Mandantenportal und der Datenschutz</span></div>
+   <div class="item"><b>Feldweg Steuern</b><span class="t">18:11</span><span class="s"><span class="k b">Brief</span>Online-Termine ohne Auftragsverarbeitung?</span></div>
+   <div class="grp"><span>Seiten</span><span>2</span></div>
+   <div class="item"><b>Muster &amp; Söhne StB</b><span class="t">18:50</span><span class="s"><span class="k p">Seite</span>Rev. 2 · 1 Änderung gegenüber Rev. 1</span></div>
+   <div class="item"><b>Quelle Steuer AG</b><span class="t">17:05</span><span class="s"><span class="k p">Seite</span>Rev. 1 · 3 Beobachtungen</span></div>
+   <div class="grp"><span>Leads</span><span>3</span></div>
+   <div class="item"><b>Beispiel Steuer GmbH</b><span class="t">18:30</span><span class="s"><span class="k l">Lead</span>Musterstadt · 4 Belege · Steuerkanzleien Süd</span></div>
+   <div class="item"><b>Seeblick &amp; Partner</b><span class="t">17:44</span><span class="s"><span class="k l">Lead</span>Beispielheim · 3 Belege</span></div>
+   <div class="item"><b>Taler Treuhand KG</b><span class="t">gestern</span><span class="s"><span class="k l">Lead</span>Musterdorf · 5 Belege</span></div>
+  </div>
+  <div class="pane">
+   <div class="ph"><h1>Beispiel Kanzlei GmbH</h1><div class="sub">Steuerkanzleien Süd · Brief wartet auf Freigabe · PDF 3f9a1c…e2</div>
+    <div class="tabs"><a class="on" href="#">Brief</a><a href="#">Landingpage</a><a href="#">Belege 4</a><a href="#">Verlauf</a></div></div>
+   <div class="stage">
+    <div class="a4">
+     <div class="from">Max Muster · Beispielstraße 2 · 80333 Musterstadt</div>
+     <div class="to">Beispiel Kanzlei GmbH<br>Musterweg 1<br>80331 Musterstadt</div>
+     <div class="date">Musterstadt, 28. November 2026</div>
+     <p><b>Ihr Mandantenportal und der Datenschutz</b></p>
+     <p>Sehr geehrte Damen und Herren,</p>
+     <p>auf Ihrer Website bieten Sie <mark>ein Mandantenportal mit Login</mark> an. Im Impressum ist bisher <mark>kein Datenschutzbeauftragter genannt</mark>.</p>
+     <p>Für Kanzleien mit Portal ist das ein häufiger blinder Fleck. Wir haben Ihnen eine kurze Seite vorbereitet, die zeigt, was das konkret bedeutet.</p>
+     <p>Scannen Sie den QR-Code oder besuchen Sie beispiel-dsb.example/beispiel-kanzlei.</p>
+     <p>Mit freundlichen Grüßen<br>Max Muster</p>
+     <div class="qr"></div>
+     <div class="foot">Ihre Anschrift stammt aus dem Impressum Ihrer Website. Sie können der Nutzung jederzeit widersprechen: widerspruch@beispiel-dsb.example · Datenschutz: beispiel-dsb.example/datenschutz</div>
+    </div>
+    <div class="side">
+     <div class="card"><h3>Markierte Aussagen</h3>
+      <div class="ev"><code>B1</code><span>Mandantenportal unter /portal mit Login <span style="color:var(--muted)">· Fakt</span></span></div>
+      <div class="ev"><code>B2</code><span>Impressum nennt keinen DSB <span style="color:var(--muted)">· Fakt</span></span></div></div>
+     <div class="card"><h3>Vor der Freigabe geprüft</h3><div class="chk">
+      <span>Interessenabwägung v2 freigegeben</span><span>Seite Rev. 2 freigegeben und online</span><span>Anschrift vollständig (Jev)</span><span>Pflichtangaben im Fuß vorhanden</span><span class="x">Sperrliste wird direkt vor Versand erneut geprüft</span></div></div>
+     <div class="card"><h3>Warum diese Firma</h3><div style="font-size:13px">Portal und Online-Terminbuchung, aber kein benannter DSB.</div></div>
+    </div>
+   </div>
+   <div class="actionbar"><span class="btn p">Brief freigeben<kbd>F</kbd></span><span class="btn d">Ablehnen …<kbd>A</kbd></span><span class="btn">Überspringen<kbd>J</kbd></span><span class="hint">Nach der Freigabe öffnet sich automatisch der nächste Eintrag · noch 6</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="screen" id="s2">
+ <div class="bar"><span class="brand"><i>✉</i>letterflow</span>
+  <nav><a class="on" href="#">Posteingang<b>7</b></a><a href="#">Kampagnen</a><a href="#">Versand</a><a href="#">Systeme</a></nav>
+  <div class="r"><span class="stg">Pingen Staging</span><span>Erika M.</span></div></div>
+ <div class="body">
+  <div class="queue">
+   <div class="filters"><span class="chip">Alle 7</span><span class="chip">Leads 3</span><span class="chip on">Seiten 2</span><span class="chip">Briefe 2</span><span class="chip">Steuerkanzleien Süd ▾</span></div>
+   <div class="grp"><span>Seiten</span><span>2</span></div>
+   <div class="item on"><b>Muster &amp; Söhne StB</b><span class="t">18:50</span><span class="s"><span class="k p">Seite</span>Rev. 2 · 1 Änderung gegenüber Rev. 1</span></div>
+   <div class="item"><b>Quelle Steuer AG</b><span class="t">17:05</span><span class="s"><span class="k p">Seite</span>Rev. 1 · 3 Beobachtungen</span></div>
+  </div>
+  <div class="pane">
+   <div class="ph"><h1>Muster &amp; Söhne StB</h1><div class="sub">Steuerkanzleien Süd · Seite wartet auf Freigabe · Revision 2 von agent:recherche</div>
+    <div class="tabs"><a href="#">Brief</a><a class="on" href="#">Landingpage</a><a href="#">Belege 3</a><a href="#">Verlauf</a></div></div>
+   <div class="stage">
+    <div class="browser"><div class="url"><i></i><i></i><i></i><span>beispiel-dsb.example/muster-soehne</span></div>
+     <div class="lp"><div class="eyebrow">Für Muster &amp; Söhne Steuerberatung</div>
+      <h2>Drei Dinge, die uns auf Ihrer Website aufgefallen sind</h2>
+      <p>Wir haben uns Ihre Website angesehen und konkrete Punkte gefunden, bei denen ein externer Datenschutzbeauftragter Sie entlasten kann.</p>
+      <div class="obs">Ihr Kontaktformular überträgt Mandantendaten an einen externen Dienst. <code>[B1]</code></div>
+      <div class="obs">Die Datenschutzerklärung ist vom März 2021. <code>[B2]</code></div>
+      <div class="obs">Sie suchen zwei neue Mitarbeitende, Bewerbungen laufen per E-Mail. <code>[B3]</code></div>
+      <p style="margin-top:12px"><b>Unser Vorschlag:</b> 30 Minuten Erstgespräch, danach ein Festpreis für Ihr Basispaket.</p>
+      <span class="cta">Termin wählen</span></div></div>
+    <div class="side">
+     <div class="card"><h3>Änderung zu Rev. 1</h3><div class="diff">Die Datenschutzerklärung ist <del>veraltet</del> <ins>vom März 2021</ins>. <span style="color:var(--muted)">(Wertung durch belegbares Datum ersetzt)</span></div></div>
+     <div class="card"><h3>Belege</h3>
+      <div class="ev"><code>B1</code><span>Formular-Action zeigt auf externen Dienst · Fakt</span></div>
+      <div class="ev"><code>B2</code><span>„Stand: März 2021“ in /datenschutz · Fakt</span></div>
+      <div class="ev"><code>B3</code><span>Stellenanzeige unter /karriere · Fakt</span></div></div>
+     <div class="card"><h3>Slug</h3><div style="font:13px 'IBM Plex Mono',monospace">/muster-soehne</div></div>
+    </div>
+   </div>
+   <div class="actionbar"><span class="btn p">Seite freigeben (Rev. 2)<kbd>F</kbd></span><span class="btn d">Ablehnen …<kbd>A</kbd></span><span class="btn">Überspringen<kbd>J</kbd></span><span class="hint">Freigegeben wird genau Revision 2</span></div>
+  </div>
+ </div>
+</section>
+</body></html>
