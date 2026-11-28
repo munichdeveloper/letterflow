@@ -150,6 +150,7 @@ function memoryStore() {
     },
     async setSlug(id, slug) { leads.get(id)!.slug = slug },
     async suppress(domain) { suppression.add(domain) },
+    async isSuppressed(domain) { return suppression.has(domain) },
     async transition(id, to, actor, reason = null, detail: any = {}) {
       const lead = leads.get(id)!
       let target: LeadState = to
@@ -242,6 +243,38 @@ describe("chain", () => {
     await advance(store, deps, "dsb-agenturen")
     expect(uploads).toEqual([])
     expect(leads.get("beispiel-vertrieb.de")).toMatchObject({ state: "failed", resume_state: "letter_approved" })
+  })
+
+  it("does not upload a lead that was suppressed after the letter approval", async () => {
+    const { store, leads, suppression } = memoryStore()
+    const { deps, uploads } = fakeDeps()
+    await importLeads(store, { campaign: "dsb-agenturen", agent: "claude", leads: [candidate()] }, log)
+    await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "lead", "johannes")
+    await importProposals(store, { campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: "beispiel-vertrieb.de", ...proposal() }] }, log)
+    await advance(store, deps, "dsb-agenturen")
+    await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "page", "johannes")
+    await advance(store, deps, "dsb-agenturen")
+    await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "letter", "johannes")
+    suppression.add("beispiel-vertrieb.de")
+    await advance(store, deps, "dsb-agenturen")
+    expect(uploads).toEqual([])
+    expect(leads.get("beispiel-vertrieb.de")).toMatchObject({ state: "suppressed", state_reason: "Sperrliste" })
+  })
+
+  it("uploads a lead that is not suppressed and queues it", async () => {
+    const { store, leads } = memoryStore()
+    const { deps, uploads } = fakeDeps({ async sync() { return undefined } })
+    await importLeads(store, { campaign: "dsb-agenturen", agent: "claude", leads: [candidate()] }, log)
+    await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "lead", "johannes")
+    await importProposals(store, { campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: "beispiel-vertrieb.de", ...proposal() }] }, log)
+    await advance(store, deps, "dsb-agenturen")
+    await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "page", "johannes")
+    await advance(store, deps, "dsb-agenturen")
+    await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "letter", "johannes")
+    expect(leads.get("beispiel-vertrieb.de")!.state).toBe("letter_approved")
+    await advance(store, deps, "dsb-agenturen")
+    expect(uploads).toEqual(["beispiel-vertrieb"])
+    expect(leads.get("beispiel-vertrieb.de")).toMatchObject({ state: "queued" })
   })
 
   it("a new proposal revision drops the page approval", async () => {
