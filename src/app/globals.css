@@ -1,35 +1,51 @@
+/* Farben und Schrift nach Entwurf B (docs/design-entwuerfe/b-posteingang.html) */
 :root {
-  --bg: #f7f7f5;
+  --bg: #ffffff;
   --panel: #ffffff;
-  --text: #1c1c1a;
-  --muted: #6b6b66;
-  --line: #e3e2dd;
-  --accent: #2f5bd3;
-  --ok: #2e7d32;
-  --warn: #b26a00;
-  --bad: #c62828;
+  --soft: #f6f7f9;
+  --text: #1a1d23;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --accent: #0f766e;
+  --accent-soft: #e6f4f2;
+  --wait: #b45309;
+  --bad: #b91c1c;
+  --ok: #047857;
+  --warn: var(--wait);
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "IBM Plex Serif", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #161615;
-    --panel: #1f1f1d;
-    --text: #ededea;
-    --muted: #a3a39d;
-    --line: #34342f;
-    --accent: #7d9cff;
-    --ok: #66bb6a;
-    --warn: #ffb74d;
-    --bad: #ef5350;
+    --bg: #121416;
+    --panel: #1a1d20;
+    --soft: #202427;
+    --text: #e8eaed;
+    --muted: #9aa3ad;
+    --line: #32373d;
+    --accent: #2dd4bf;
+    --accent-soft: #12332f;
+    --wait: #f59e0b;
+    --bad: #f87171;
+    --ok: #34d399;
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font-sans); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-header.top { display: flex; gap: 20px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
-header.top .brand { font-weight: 700; margin-right: auto; color: var(--text); }
+header.top { display: flex; gap: 22px; align-items: center; height: 52px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header.top .brand { font-weight: 700; font-size: 16px; display: flex; gap: 8px; align-items: center; color: var(--text); }
+header.top .brand i { font-style: normal; color: var(--accent); }
+header.top nav { display: flex; gap: 4px; }
+header.top nav a { padding: 6px 12px; border-radius: 6px; color: var(--muted); font-weight: 500; }
+header.top nav a:hover { text-decoration: none; color: var(--text); }
+header.top nav a.on { background: var(--accent-soft); color: var(--accent); }
+header.top .r { margin-left: auto; display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 13px; }
+header.top .stg { border: 1px dashed var(--wait); color: var(--wait); border-radius: 5px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
 main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
-h1 { font-size: 22px; margin: 0 0 16px; }
+h1 { font-size: 20px; margin: 0 0 16px; }
 h2 { font-size: 17px; margin: 24px 0 8px; }
 .muted { color: var(--muted); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 12px; }
@@ -46,8 +62,8 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); v
 form.stack { display: grid; gap: 12px; max-width: 720px; }
 label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
 label small { font-weight: 400; color: var(--muted); }
-input, select, textarea { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); width: 100%; }
+input, select, textarea { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); color: var(--text); width: 100%; }
 textarea { min-height: 72px; }
-button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+button { font: inherit; font-weight: 500; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--bg); cursor: pointer; }
 button.secondary { background: transparent; color: var(--accent); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }

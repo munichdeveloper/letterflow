@@ -17,7 +17,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ key: 
   const leads = await campaignLeads(key)
   const balancing = campaign.interest_balancing
   return (
-    <Shell user={user.name}>
+    <Shell user={user.name} active="campaigns">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h1>{campaign.title}</h1>
         <Link href={`/campaigns/${key}/edit`}>Bearbeiten</Link>

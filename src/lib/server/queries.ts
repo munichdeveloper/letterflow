@@ -1,5 +1,5 @@
 import "server-only"
-import type { CampaignInput } from "@/lib/campaigns"
+import { WAITING_FOR_HUMAN, type CampaignInput } from "@/lib/campaigns"
 import type { InterestBalancingStatus } from "@/lib/interest-balancing"
 import { assertPingenAllowed, INTEGRATION_KEYS, parseIntegrationConfig, type IntegrationKey, type TestResult } from "@/lib/integrations"
 import { db } from "@/lib/server/db"
@@ -116,6 +116,26 @@ export async function saveIntegration(key: IntegrationKey, rawConfig: unknown, a
     values (${key}, ${sql.json(config as Record<string, unknown>)}, ${avvSignedAt}, ${actor}, now())
     on conflict (key) do update set config = excluded.config, avv_signed_at = excluded.avv_signed_at,
       updated_by = excluded.updated_by, updated_at = now(), last_test_ok = null, last_test_message = null, last_test_at = null`
+}
+
+/**
+ * Pingen-Umgebung für die Kopfleiste; ohne gespeicherte Konfiguration (oder bei unbekanntem Wert) gilt staging.
+ * Fehler (Datenbank nicht erreichbar, Tabelle acq.integrations fehlt) dürfen keine Seite abbrechen,
+ * vor allem nicht die Diagnoseseite „Systeme“; dann gilt ebenfalls staging.
+ */
+export async function getPingenEnvironment(): Promise<"staging" | "production"> {
+  try {
+    const [row] = await db()<{ config: Record<string, unknown> | null }[]>`select config from acq.integrations where key = 'pingen'`
+    return row?.config?.environment === "production" ? "production" : "staging"
+  } catch {
+    return "staging"
+  }
+}
+
+/** Leads, die auf eine Entscheidung warten (checked, page_ready, letter_ready), über alle Kampagnen. */
+export async function countWaitingLeads(): Promise<number> {
+  const [row] = await db()<{ n: number }[]>`select count(*)::int as n from acq.leads where state = any(${WAITING_FOR_HUMAN})`
+  return row?.n ?? 0
 }
 
 export async function recordIntegrationTest(key: IntegrationKey, result: TestResult) {

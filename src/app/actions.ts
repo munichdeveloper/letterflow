@@ -61,12 +61,13 @@ export async function saveCampaign(_: FormState, form: FormData): Promise<FormSt
   } catch (error) {
     return { error: message(error) }
   }
-  revalidatePath("/")
+  revalidatePath("/campaigns")
   redirect(`/campaigns/${key}`)
 }
 
 function revalidateCampaign(campaign: string) {
   revalidatePath("/")
+  revalidatePath("/campaigns")
   revalidatePath(`/campaigns/${campaign}`)
   revalidatePath(`/campaigns/${campaign}/edit`)
 }

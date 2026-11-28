@@ -10,7 +10,7 @@ export default async function SettingsPage() {
   const user = await requireUser()
   const [database, integrations] = await Promise.all([testDatabase(), listIntegrations().catch(() => null)])
   return (
-    <Shell user={user.name}>
+    <Shell user={user.name} active="settings">
       <h1>Angebundene Systeme</h1>
       <p className="muted">Hier stehen nur Einstellungen ohne Geheimnisse. Tokens und Schlüssel kommen als Umgebungsvariablen in die App.</p>
 
