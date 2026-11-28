@@ -28,7 +28,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ k
     letter: letter.success ? letter.data : { ...(row.letter as object), signature: [] },
   } as CampaignInput
   return (
-    <Shell user={user.name}>
+    <Shell user={user.name} active="campaigns">
       <h1>{row.title} bearbeiten</h1>
 
       <h2>Interessenabwägung</h2>

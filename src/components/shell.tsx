@@ -1,18 +1,34 @@
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { logout } from "@/app/actions"
+import { getPingenEnvironment } from "@/lib/server/queries"
 
-export function Shell({ user, children }: { user: string; children: ReactNode }) {
+export type ShellTab = "inbox" | "campaigns" | "settings"
+
+const TABS: { key: ShellTab; href: string; label: string }[] = [
+  { key: "inbox", href: "/", label: "Posteingang" },
+  { key: "campaigns", href: "/campaigns", label: "Kampagnen" },
+  { key: "settings", href: "/settings", label: "Systeme" },
+]
+
+export async function Shell({ user, active, children }: { user: string; active: ShellTab; children: ReactNode }) {
+  const environment = await getPingenEnvironment()
   return (
     <>
       <header className="top">
-        <Link href="/" className="brand">letterflow</Link>
-        <Link href="/">Kampagnen</Link>
-        <Link href="/settings">Systeme</Link>
-        <form action={logout} className="row">
-          <span className="muted">{user}</span>
-          <button className="secondary" type="submit">Abmelden</button>
-        </form>
+        <Link href="/" className="brand"><i>✉</i>letterflow</Link>
+        <nav>
+          {TABS.map((t) => (
+            <Link key={t.key} href={t.href} className={t.key === active ? "on" : undefined} aria-current={t.key === active ? "page" : undefined}>{t.label}</Link>
+          ))}
+        </nav>
+        <div className="r">
+          <span className="stg">{environment === "production" ? "Pingen Produktion" : "Pingen Staging"}</span>
+          <span>{user}</span>
+          <form action={logout} className="row">
+            <button className="secondary" type="submit">Abmelden</button>
+          </form>
+        </div>
       </header>
       <main>{children}</main>
     </>

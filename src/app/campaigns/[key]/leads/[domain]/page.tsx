@@ -25,7 +25,7 @@ export default async function LeadPage({ params }: { params: Promise<{ key: stri
   const missingBalancing = stage === "letter" && !isInterestBalancingApproved(campaign.interest_balancing)
 
   return (
-    <Shell user={user.name}>
+    <Shell user={user.name} active="campaigns">
       <p><Link href={`/campaigns/${key}`}>← {campaign.title}</Link></p>
       <h1>{lead.company}</h1>
       <p className="muted">{lead.domain} · {lead.legal_form} · {lead.postal_code} {lead.city}</p>
