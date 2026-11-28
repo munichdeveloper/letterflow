@@ -2,6 +2,7 @@ import "server-only"
 import { WAITING_FOR_HUMAN, type CampaignInput } from "@/lib/campaigns"
 import type { InterestBalancingStatus } from "@/lib/interest-balancing"
 import { assertPingenAllowed, INTEGRATION_KEYS, parseIntegrationConfig, type IntegrationKey, type TestResult } from "@/lib/integrations"
+import type { InboxLead } from "@/lib/inbox"
 import { db } from "@/lib/server/db"
 
 export type CampaignSummary = {
@@ -133,10 +134,23 @@ export async function getPingenEnvironment(): Promise<"staging" | "production"> 
   }
 }
 
-/** Leads, die auf eine Entscheidung warten (checked, page_ready, letter_ready), über alle Kampagnen. */
+/** Leads, die auf eine Entscheidung warten (checked, page_ready, letter_ready), über alle aktiven Kampagnen. */
 export async function countWaitingLeads(): Promise<number> {
-  const [row] = await db()<{ n: number }[]>`select count(*)::int as n from acq.leads where state = any(${WAITING_FOR_HUMAN})`
+  const [row] = await db()<{ n: number }[]>`select count(*)::int as n from acq.leads l join acq.campaigns c on c.id = l.campaign_id
+    where c.status = 'active' and l.state = any(${WAITING_FOR_HUMAN})`
   return row?.n ?? 0
+}
+
+export async function listInboxLeads(): Promise<InboxLead[]> {
+  return db()<InboxLead[]>`
+    select c.key as campaign_key, c.title as campaign_title, l.company, l.domain, l.city, l.state, l.updated_at,
+           (select count(*)::int from acq.evidence e where e.lead_id = l.id) as evidence_count,
+           p.revision as latest_revision, p.content->'letter'->>'subject' as letter_subject
+    from acq.leads l
+    join acq.campaigns c on c.id = l.campaign_id
+    left join lateral (select revision, content from acq.proposals where lead_id = l.id order by revision desc limit 1) p on true
+    where c.status = 'active' and l.state = any(${WAITING_FOR_HUMAN})
+    order by l.updated_at desc`
 }
 
 export async function recordIntegrationTest(key: IntegrationKey, result: TestResult) {
