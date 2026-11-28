@@ -209,6 +209,12 @@ export async function advance(store: AcqStore, deps: ChainDeps, campaignKey: str
         deps.log(`✗ ${lead.domain}: Jev hält die Kontaktdaten zu ${percent} % für personenbezogen, nicht versendet`)
         continue
       }
+      // Sperrliste so spät wie möglich: ein Widerspruch nach der Freigabe darf nicht mehr zu Pingen gelangen.
+      if (await store.isSuppressed(lead.domain, lead.company)) {
+        await store.transition(lead.id, "suppressed", SYSTEM, "Sperrliste")
+        deps.log(`✗ ${lead.domain}: auf der Sperrliste, nicht hochgeladen`)
+        continue
+      }
       const result = await deps.upload(campaign.key, lead.slug!, lead.company, pdf)
       if (result.action === "created" || result.action === "skipped") {
         await store.transition(lead.id, "queued", SYSTEM, null, { outbox_status: result.status, privacy })
