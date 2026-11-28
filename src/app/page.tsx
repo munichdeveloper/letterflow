@@ -1,21 +1,24 @@
 import Link from "next/link"
 import { Shell } from "@/components/shell"
+import { InboxDetail } from "@/components/inbox-detail"
 import { buildInbox, inboxContext, inboxTime, isInboxKind, type InboxKind } from "@/lib/inbox"
-import { listInboxLeads } from "@/lib/server/queries"
+import type { ReviewTab } from "@/lib/inbox-review"
+import { getCampaign, leadDetail, listInboxLeads } from "@/lib/server/queries"
 import { requireUser } from "@/lib/server/session"
 
 export const dynamic = "force-dynamic"
 
 const TAG: Record<InboxKind, string> = { brief: "Brief", seite: "Seite", lead: "Lead" }
 
-type Params = { art?: string | string[]; kampagne?: string | string[]; lead?: string | string[] }
+type Params = { art?: string | string[]; kampagne?: string | string[]; lead?: string | string[]; tab?: string | string[] }
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
-function href(p: { art?: string | null; kampagne?: string | null; lead?: string | null }) {
+function href(p: { art?: string | null; kampagne?: string | null; lead?: string | null; tab?: string | null }) {
   const q = new URLSearchParams()
   if (p.art) q.set("art", p.art)
   if (p.kampagne) q.set("kampagne", p.kampagne)
   if (p.lead) q.set("lead", p.lead)
+  if (p.tab) q.set("tab", p.tab)
   const s = q.toString()
   return s ? `/?${s}` : "/"
 }
@@ -27,6 +30,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const kampagne = one(params.kampagne) || null
   const view = buildInbox(await listInboxLeads(), { art, kampagne, lead: one(params.lead) })
   const { counts, selected } = view
+  const [detail, campaign] = selected
+    ? await Promise.all([leadDetail(selected.campaign_key, selected.domain), getCampaign(selected.campaign_key)])
+    : [undefined, undefined]
+  // Nach Entscheidung oder Überspringen: nächster Eintrag, am Ende der Liste wieder der erste.
+  const nextEntry = view.next ?? view.entries.find((e) => e.id !== selected?.id)
   const chips: { label: string; n: number; art: string | null }[] = [
     { label: "Alle", n: counts.all, art: null },
     { label: "Leads", n: counts.lead, art: "lead" },
@@ -65,14 +73,16 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             ))}
           </div>
           <div className="detail">
-            {selected ? (
-              <>
-                <h1>{selected.company}</h1>
-                <p className="muted">{selected.campaign_title} · {TAG[selected.kind]} wartet auf Freigabe</p>
-                <p><Link href={`/campaigns/${selected.campaign_key}/leads/${selected.domain}`}>Details</Link></p>
-              </>
+            {selected && detail && campaign ? (
+              <InboxDetail
+                campaign={campaign}
+                detail={detail}
+                tab={one(params.tab)}
+                tabHref={(tab: ReviewTab) => href({ art, kampagne, lead: selected.id, tab })}
+                nextHref={href({ art, kampagne, lead: nextEntry?.id })}
+              />
             ) : (
-              <p className="muted">Nichts wartet auf dich.</p>
+              <p className="muted" style={{ padding: 24 }}>Nichts wartet auf dich.</p>
             )}
           </div>
         </div>
