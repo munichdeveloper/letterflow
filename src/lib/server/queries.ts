@@ -63,8 +63,8 @@ export async function campaignLeads(key: string) {
 export async function createCampaign(input: CampaignInput) {
   const sql = db()
   const [row] = await sql<{ key: string }[]>`
-    insert into acq.campaigns (key, title, offer, segment, letter, status)
-    values (${input.key}, ${input.title}, ${input.offer}, ${input.segment}, ${sql.json(input.letter)}, ${input.status})
+    insert into acq.campaigns (key, title, offer, segment, letter, status, environment)
+    values (${input.key}, ${input.title}, ${input.offer}, ${input.segment}, ${sql.json(input.letter)}, ${input.status}, 'test')
     on conflict (key) do nothing
     returning key`
   if (!row) throw new Error(`Eine Kampagne mit dem Schlüssel „${input.key}“ gibt es schon.`)

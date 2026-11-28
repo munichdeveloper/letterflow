@@ -15,9 +15,9 @@ const CONFIG = JSON.stringify({ "client-a": TOKEN_A, "client-b": TOKEN_B })
 const URL_ = "http://localhost/api/mcp"
 
 const ROWS: CampaignRow[] = [
-  { key: "k-active-1", title: "Aktiv 1", offer: "dsb", segment: "Beispiel GmbH", status: "active", interest_balancing_ref: "GEHEIM-REF", letter: { sender: "Musterweg 1" }, counts: { discovered: 2 } },
-  { key: "k-paused", title: "Pausiert", offer: "dsb", segment: "Segment", status: "paused", interest_balancing_ref: null, letter: {}, counts: {} },
-  { key: "k-active-2", title: "Aktiv 2", offer: "dsb", segment: "Segment", status: "active", interest_balancing_ref: null, letter: {}, counts: { sent: 1 } },
+  { key: "k-active-1", title: "Aktiv 1", offer: "dsb", segment: "Beispiel GmbH", status: "active", environment: "test", interest_balancing_ref: "GEHEIM-REF", letter: { sender: "Musterweg 1" }, counts: { discovered: 2 } },
+  { key: "k-paused", title: "Pausiert", offer: "dsb", segment: "Segment", status: "paused", environment: "test", interest_balancing_ref: null, letter: {}, counts: {} },
+  { key: "k-active-2", title: "Aktiv 2", offer: "dsb", segment: "Segment", status: "active", environment: "test", interest_balancing_ref: null, letter: {}, counts: { sent: 1 } },
   { key: "k-closed", title: "Beendet", offer: "dsb", segment: "Segment", status: "closed", interest_balancing_ref: null, letter: {}, counts: {} },
 ]
 
