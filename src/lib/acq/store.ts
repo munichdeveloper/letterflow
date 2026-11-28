@@ -21,6 +21,7 @@ export interface AcqStore {
   addProposal(leadId: string, content: unknown, sha256: string, actor: string): Promise<ProposalRow>
   setSlug(leadId: string, slug: string): Promise<void>
   suppress(domain: string, company: string, reason: string, source: string): Promise<void>
+  isSuppressed(domain: string, company: string): Promise<boolean>
   transition(leadId: string, to: LeadState, actor: string, reason?: string | null, detail?: Record<string, unknown>): Promise<LeadRow>
 }
 
@@ -75,6 +76,10 @@ export function sqlAcqStore(sql: Sql): AcqStore {
     },
     async suppress(domain, company, reason, source) {
       await sql`insert into acq.suppression (domain, company, reason, source) values (${domain}, ${company}, ${reason}, ${source}) on conflict do nothing`
+    },
+    async isSuppressed(domain, company) {
+      const [row] = await sql<{ suppressed: boolean }[]>`select acq.is_suppressed(${domain}, ${company}) as suppressed`
+      return row?.suppressed === true
     },
     async transition(leadId, to, actor, reason = null, detail = {}) {
       const [row] = await sql<LeadRow[]>`select * from acq.transition(${leadId}, ${to}, ${actor}, ${reason}, ${sql.json(detail as any)})`
