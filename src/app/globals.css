@@ -67,3 +67,23 @@ textarea { min-height: 72px; }
 button { font: inherit; font-weight: 500; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--bg); cursor: pointer; }
 button.secondary { background: transparent; color: var(--accent); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.badge { margin-left: 6px; padding: 0 6px; border-radius: 9px; background: var(--accent); color: var(--bg); font-size: 11px; font-weight: 600; }
+.inbox { display: grid; grid-template-columns: 360px 1fr; margin: -24px -16px; min-height: calc(100vh - 52px); }
+.inbox .list { background: var(--soft); border-right: 1px solid var(--line); }
+.inbox .bar { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.inbox .chip { padding: 3px 10px; border: 1px solid var(--line); border-radius: 14px; font-size: 13px; color: var(--muted); }
+.inbox .chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.inbox .bar select { width: auto; margin-left: auto; padding: 3px 6px; font-size: 13px; }
+.inbox .grp { display: flex; justify-content: space-between; padding: 12px 14px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.inbox .item { display: block; background: var(--panel); border-bottom: 1px solid var(--line); border-left: 3px solid transparent; padding: 9px 12px; color: var(--text); }
+.inbox .item:hover { text-decoration: none; }
+.inbox .item.on { background: var(--accent-soft); border-left-color: var(--accent); }
+.inbox .item .t { display: flex; justify-content: space-between; gap: 8px; }
+.inbox .item .t span { color: var(--muted); font-size: 12px; }
+.inbox .item .ctx { color: var(--muted); font-size: 13px; }
+.inbox .tag { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 4px; padding: 0 6px; margin-right: 6px; }
+.inbox .tag.brief { background: #cfe9ee; color: #155e75; }
+.inbox .tag.seite { background: #fef3c7; color: #92400e; }
+.inbox .tag.lead { background: #ede9fe; color: #5b21b6; }
+.inbox .detail { padding: 24px; }
+.inbox .empty { padding: 40px 24px; color: var(--muted); }
