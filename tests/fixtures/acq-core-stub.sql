@@ -2,6 +2,7 @@
 -- viel, dass die Migrationen von letterflow in einer leeren Test-Datenbank laufen. NICHT der echte Kern und nie in
 -- eine echte Datenbank einspielen. acq.allowed_transition und acq.transition sind die Fassungen des Kerns (Stand
 -- Produktion 21.11.2026, alte Regel 7: interest_balancing_ref nicht leer); Migration 20261121100000 ersetzt acq.transition.
+-- acq.letters (Outbox) nur mit den Spalten, die die Migrationen und Tests brauchen.
 
 do $$
 begin
@@ -59,6 +60,18 @@ create table acq.proposals (
 create table acq.suppressions (
   domain text,
   company text
+);
+
+create table acq.letters (
+  id uuid primary key default gen_random_uuid(),
+  campaign text not null,
+  landing_slug text not null,
+  company text not null,
+  environment text not null check (environment in ('sandbox', 'production')),
+  idempotency_key text not null unique,
+  pdf_sha256 text not null,
+  status text not null default 'queued',
+  unique (campaign, landing_slug, environment)
 );
 
 create function acq.is_suppressed(p_domain text, p_company text) returns boolean
@@ -174,3 +187,4 @@ grant execute on function acq.transition(uuid, text, text, text, jsonb) to bos_a
 grant select, insert on acq.campaigns to bos_automation;
 grant select, insert on acq.leads to bos_automation;
 grant select on acq.events to bos_automation;
+grant select, insert, update on acq.letters to bos_automation;

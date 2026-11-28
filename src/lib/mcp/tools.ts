@@ -22,6 +22,7 @@ export type CampaignRow = {
   offer: string
   segment: string
   status: string
+  environment: "test" | "production"
   counts: Record<string, number>
   [extra: string]: unknown
 }

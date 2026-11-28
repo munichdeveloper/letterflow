@@ -120,7 +120,7 @@ const ALLOWED = new Set([
 ])
 
 function memoryStore() {
-  const campaign: CampaignRow = { id: "c1", key: "dsb-agenturen", title: "T", offer: "dsb", segment: "Akquiseagenturen", letter: {}, interest_balancing_ref: "doc", status: "active" }
+  const campaign: CampaignRow = { id: "c1", key: "dsb-agenturen", title: "T", offer: "dsb", segment: "Akquiseagenturen", letter: {}, interest_balancing_ref: "doc", status: "active", environment: "test" }
   const leads = new Map<string, LeadRow>()
   const evidence = new Map<string, { ref: string; kind: "fact" | "hypothesis" }[]>()
   const proposals: ProposalRow[] = []
