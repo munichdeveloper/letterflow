@@ -40,3 +40,6 @@ jobs:
           deploy-host: ${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}
           deploy-user: ${{ secrets.DEPLOY_USER || vars.DEPLOY_USER }}
           deploy-port: ${{ vars.DEPLOY_PORT }}
+          # Rendered by the SF Manager from deploy.secrets in .github/software-factory.yml.
+          deploy-env: |
+            ACQ_MIGRATION_DATABASE_URL=${{ secrets.ACQ_MIGRATION_DATABASE_URL }}
