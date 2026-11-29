@@ -1,7 +1,7 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
 import type { Sql } from "postgres"
-import { advance, type ChainDeps, type UploadOutcome } from "@/lib/acq/pipeline"
+import { advance, type CampaignEnvironment, type ChainDeps, type UploadOutcome } from "@/lib/acq/pipeline"
 import { jevPrivacyScore } from "@/lib/acq/privacy"
 import { sqlAcqStore } from "@/lib/acq/store"
 import { LetterSettingsSchema } from "@/lib/campaigns"
@@ -36,7 +36,7 @@ export type ChainModules = {
   leadBySlug(campaign: string, slug: string): Promise<LeadRef | undefined>
   outbox: OutboxStore
   /** Pingen-Client, erst beim ersten Upload bzw. Abgleich angelegt. Nur Staging. */
-  pingen(): PingenClient
+  pingen(environment?: "staging"): PingenClient
   fetch: DirectusDeps["fetch"]
   now(): Date
 }
@@ -60,9 +60,9 @@ function defaultModules(sql: Sql, integrations: IntegrationConfig, env: Env): Ch
       return row
     },
     outbox: sqlOutboxStore(sql),
-    pingen() {
-      // pingenConfig und createPingenClient lehnen alles außer „staging“ ab.
-      client ??= createPingenClient(pingenConfig(integrations.pingen, env))
+    pingen(environment) {
+      // pingenConfig und createPingenClient lehnen alles außer „staging“ ab. Testkampagnen erzwingen „staging“.
+      client ??= createPingenClient(pingenConfig(environment ? { ...integrations.pingen, environment } : integrations.pingen, env))
       return client
     },
     fetch: (url, init) => fetch(url, init),
@@ -74,7 +74,7 @@ export function chainDeps(
   sql: Sql,
   integrations: IntegrationConfig,
   env: Env = process.env,
-  options: { log?: (line: string) => void; modules?: Partial<ChainModules> } = {},
+  options: { log?: (line: string) => void; modules?: Partial<ChainModules>; outboxEnvironment?: "sandbox" | "production" } = {},
 ): ChainDeps {
   const m: ChainModules = { ...defaultModules(sql, integrations, env), ...options.modules }
   const directus = (): DirectusDeps => ({
@@ -87,6 +87,16 @@ export function chainDeps(
   const assertStaging = () => {
     if (integrations.pingen.environment !== "staging") {
       throw new Error("Pingen: Echter Versand ist gesperrt, erlaubt ist nur die Umgebung „staging“.")
+    }
+  }
+  const assertEnvironment = (campaign: string, environment: CampaignEnvironment) => {
+    if (environment === "test") {
+      // Testkampagnen: immer Pingen Staging und Outbox „sandbox“, unabhängig von den globalen Einstellungen.
+      if ((options.outboxEnvironment ?? "sandbox") !== "sandbox") {
+        throw new Error(`Testkampagne ${campaign}: Outbox-Umgebung „${options.outboxEnvironment}“ ist nicht erlaubt, nur „sandbox“.`)
+      }
+    } else {
+      assertStaging()
     }
   }
   const lead = async (campaign: string, slug: string) => {
@@ -125,9 +135,9 @@ export function chainDeps(
       return m.readLetterPdf(row.id, row.letter_pdf_sha256)
     },
 
-    async upload(campaign, slug, company, pdf): Promise<UploadOutcome> {
-      assertStaging()
-      const result = await m.uploadLetter({ store: m.outbox, pingen: m.pingen(), campaign, slug, company, pdf })
+    async upload(campaign, slug, company, pdf, environment): Promise<UploadOutcome> {
+      assertEnvironment(campaign, environment)
+      const result = await m.uploadLetter({ store: m.outbox, pingen: m.pingen(environment === "test" ? "staging" : undefined), campaign, slug, company, pdf })
       return { action: result.action, status: result.letter.status, error: "error" in result ? result.error : undefined }
     },
 
@@ -137,11 +147,11 @@ export function chainDeps(
       return m.jevPrivacyScore(contact, { key, model: integrations.jev.model })
     },
 
-    async sync(campaign, slug) {
-      assertStaging()
+    async sync(campaign, slug, environment) {
+      assertEnvironment(campaign, environment)
       const letter = (await m.outbox.list(campaign, "sandbox")).find((l) => l.landing_slug === slug)
       if (!letter) return undefined
-      const row = await m.syncLetter({ store: m.outbox, pingen: m.pingen(), letter })
+      const row = await m.syncLetter({ store: m.outbox, pingen: m.pingen(environment === "test" ? "staging" : undefined), letter })
       return row.status
     },
 

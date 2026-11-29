@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { describe, expect, it, vi } from "vitest"
 import type { Seed, SeedPage } from "@/lib/acq/pipeline"
-import type { LetterRow } from "@/lib/chain/letter-outbox"
+import { uploadLetter, type LetterRow } from "@/lib/chain/letter-outbox"
 import type { LetterPdfInput } from "@/lib/chain/letter-pdf"
 import type { IntegrationConfig } from "@/lib/integrations"
 import { chainDeps, type ChainModules } from "@/lib/server/chain"
@@ -29,6 +29,7 @@ function page(slug: string, company: string): SeedPage {
 
 const seed: Seed = {
   campaign: "beispiel-kampagne",
+  environment: "production",
   letter: {
     sender: "Beispiel Beratung · Musterweg 1 · 12345 Musterstadt",
     place: "Musterstadt",
@@ -114,13 +115,67 @@ describe("chainDeps", () => {
     f.modules.uploadLetter = vi.fn(async () => ({ slug: "beispiel-gmbh", action: "created" as const, letter }))
     const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
     const pdf = new Uint8Array([1, 2, 3])
-    expect(await deps.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf)).toEqual({ action: "created", status: "created", error: undefined })
+    expect(await deps.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf, "production")).toEqual({ action: "created", status: "created", error: undefined })
 
     const production = { ...integrations, pingen: { ...integrations.pingen, environment: "production" as const } }
     const blocked = chainDeps(sql, production, env, { modules: f.modules, log: () => {} })
-    await expect(blocked.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf)).rejects.toThrow(/staging/)
-    await expect(blocked.sync(seed.campaign, "beispiel-gmbh")).rejects.toThrow(/staging/)
+    await expect(blocked.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf, "production")).rejects.toThrow(/staging/)
+    await expect(blocked.sync(seed.campaign, "beispiel-gmbh", "production")).rejects.toThrow(/staging/)
     expect(f.modules.uploadLetter).toHaveBeenCalledTimes(1)
+  })
+
+  it("Testkampagne: Upload und spätere Statusabgleiche nutzen bei globalem production immer Staging und sandbox", async () => {
+    const f = fakes()
+    const letter = { id: "l1", landing_slug: "beispiel-gmbh", environment: "sandbox", status: "created", idempotency_key: "test-idempotency-key" } as LetterRow
+    f.modules.uploadLetter = vi.fn(uploadLetter)
+    f.modules.outbox = {
+      claim: vi.fn(async () => ({ claimed: true, letter })),
+      record: vi.fn(async () => letter),
+      list: vi.fn(async () => [letter]),
+    }
+    const pingen = {
+      environment: "staging" as const,
+      authenticate: vi.fn(),
+      createDraftLetter: vi.fn(async () => ({ id: "test-letter", status: "draft" })),
+      getLetter: vi.fn(),
+      sendLetter: vi.fn(),
+    }
+    f.modules.pingen = vi.fn(() => pingen)
+    f.modules.syncLetter = vi.fn()
+      .mockResolvedValueOnce(letter)
+      .mockResolvedValueOnce({ ...letter, status: "sent" })
+    const pdf = new Uint8Array([1, 2, 3])
+    // globale Einstellung production ändert für Testkampagnen nichts
+    const production = { ...integrations, pingen: { ...integrations.pingen, environment: "production" as const } }
+    const deps = chainDeps(sql, production, env, { modules: f.modules, log: () => {} })
+    expect(await deps.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf, "test")).toMatchObject({ action: "created" })
+    expect(f.modules.outbox.claim).toHaveBeenCalledWith(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", "sandbox", hash(pdf))
+    expect(pingen.createDraftLetter).toHaveBeenCalledWith(pdf, "beispiel-gmbh.pdf", "test-idempotency-key")
+    expect(await deps.sync(seed.campaign, "beispiel-gmbh", "test")).toBe("created")
+    // Ein späterer Lauf hat einen neuen Client und muss dieselbe Umgebung erzwingen.
+    const nextRun = chainDeps(sql, production, env, { modules: f.modules, log: () => {} })
+    expect(await nextRun.sync(seed.campaign, "beispiel-gmbh", "test")).toBe("sent")
+    expect(f.modules.outbox.list).toHaveBeenCalledTimes(2)
+    expect(f.modules.outbox.list).toHaveBeenNthCalledWith(1, seed.campaign, "sandbox")
+    expect(f.modules.outbox.list).toHaveBeenNthCalledWith(2, seed.campaign, "sandbox")
+    expect(f.modules.syncLetter).toHaveBeenCalledTimes(2)
+    expect(f.modules.syncLetter).toHaveBeenCalledWith(expect.objectContaining({ letter }))
+    expect(f.modules.pingen).toHaveBeenCalledTimes(3)
+    for (let call = 1; call <= 3; call++) expect(f.modules.pingen).toHaveBeenNthCalledWith(call, "staging")
+    expect(f.modules.uploadLetter).toHaveBeenCalledTimes(1)
+  })
+
+  it("Testkampagne: erzwungenes production wirft vor dem Upload und Statusabgleich", async () => {
+    const f = fakes()
+    f.modules.outbox = { claim: vi.fn(), record: vi.fn(), list: vi.fn() }
+    const forced = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {}, outboxEnvironment: "production" })
+    await expect(forced.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", new Uint8Array([1, 2, 3]), "test")).rejects.toThrow(/sandbox/)
+    await expect(forced.sync(seed.campaign, "beispiel-gmbh", "test")).rejects.toThrow(/sandbox/)
+    expect(f.modules.uploadLetter).not.toHaveBeenCalled()
+    expect(f.modules.syncLetter).not.toHaveBeenCalled()
+    expect(f.modules.outbox.claim).not.toHaveBeenCalled()
+    expect(f.modules.outbox.list).not.toHaveBeenCalled()
+    expect(f.modules.pingen).not.toHaveBeenCalled()
   })
 
   it("fragt Jev mit dem Schlüssel aus der Umgebung und dem eingestellten Modell", async () => {

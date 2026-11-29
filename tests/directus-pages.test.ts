@@ -11,7 +11,7 @@ function page(slug: string) {
     points: "Punkte", offer: "dsb", letter: { address: ["Beispiel GmbH", "Musterweg 1"], subject: "Betreff", body: ["Text"] },
   }
 }
-const seed = (...slugs: string[]): Seed => ({ campaign: "muster-kampagne", letter: {}, pages: slugs.map(page) })
+const seed = (...slugs: string[]): Seed => ({ campaign: "muster-kampagne", environment: "production", letter: {}, pages: slugs.map(page) })
 
 function fake(handler: (c: Call) => { status?: number; data?: unknown }) {
   const calls: Call[] = []
@@ -30,6 +30,16 @@ function fake(handler: (c: Call) => { status?: number; data?: unknown }) {
 }
 
 describe("Directus-Seiten", () => {
+  it("legt Seiten einer Testkampagne als Entwurf an", async () => {
+    const { calls, deps } = fake((c) => {
+      if (c.method === "GET") return { data: [] }
+      if (c.path === "/items/landingpages") return { data: { id: 7 } }
+      return { data: {} }
+    })
+    await setupPages({ ...seed("beispiel-gmbh"), environment: "test" }, deps)
+    expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ slug: "beispiel-gmbh", status: "draft" })
+  })
+
   it("legt neue Seite und zwei Schlüssel an, ohne Brief", async () => {
     const { calls, deps } = fake((c) => {
       if (c.method === "GET") return { data: [] }
@@ -49,13 +59,13 @@ describe("Directus-Seiten", () => {
     }
   })
 
-  it("aktualisiert vorhandene Seite nur in den Texten und legt keine Schlüssel an", async () => {
+  it.each(["test", "production"] as const)("aktualisiert vorhandene Seite für %s nur in den Texten und legt keine Schlüssel an", async (environment) => {
     const { calls, deps } = fake((c) => {
       if (c.path.startsWith("/items/landingpages?")) return { data: [{ id: 3 }] }
       if (c.path.startsWith("/items/landingpages_keys?")) return { data: [{ purpose: "brief", access_key: "a".repeat(22) }, { purpose: "test", access_key: "b".repeat(22) }] }
       return { data: {} }
     })
-    await setupPages(seed("beispiel-gmbh"), deps)
+    await setupPages({ ...seed("beispiel-gmbh"), environment }, deps)
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0)
     const patches = calls.filter((c) => c.method === "PATCH")
     expect(patches).toHaveLength(1)
