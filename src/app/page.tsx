@@ -81,8 +81,10 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                 tabHref={(tab: ReviewTab) => href({ art, kampagne, lead: selected.id, tab })}
                 nextHref={href({ art, kampagne, lead: nextEntry?.id })}
               />
+            ) : selected ? (
+              <p className="muted" style={{ padding: 24 }}>Die Details zu diesem Eintrag sind nicht mehr verfügbar. Bitte lade die Liste neu.</p>
             ) : (
-              <p className="muted" style={{ padding: 24 }}>Nichts wartet auf dich.</p>
+              <p className="muted" style={{ padding: 24 }}>Keine Einträge für diesen Filter.</p>
             )}
           </div>
         </div>

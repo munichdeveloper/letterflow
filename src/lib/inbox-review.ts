@@ -19,6 +19,7 @@ export type ShortcutAction = "approve" | "reject" | "skip"
 
 export type ShortcutEvent = {
   key: string
+  repeat?: boolean
   ctrlKey?: boolean
   metaKey?: boolean
   altKey?: boolean
@@ -31,7 +32,7 @@ const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"])
 
 /** F freigeben, A Ablehnen-Formular öffnen, J nächster Eintrag; nichts, solange ein Eingabefeld den Fokus hat. */
 export function shortcutAction(e: ShortcutEvent): ShortcutAction | null {
-  if (e.ctrlKey || e.metaKey || e.altKey) return null
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return null
   if (e.isContentEditable || (e.targetTag && EDITABLE_TAGS.has(e.targetTag.toUpperCase()))) return null
   switch (e.key.toLowerCase()) {
     case "f": return "approve"

@@ -18,6 +18,9 @@ describe("Prüfansicht", () => {
     expect(shortcutAction({ key: "j" })).toBe("skip")
     expect(shortcutAction({ key: "x" })).toBeNull()
   })
+  it.each(["f", "a", "j"])("ignoriert Tastenwiederholungen für %s", (key) => {
+    expect(shortcutAction({ key, repeat: true })).toBeNull()
+  })
   it("ist inaktiv bei Eingabefeld oder Modifikator", () => {
     expect(shortcutAction({ key: "f", targetTag: "INPUT" })).toBeNull()
     expect(shortcutAction({ key: "a", targetTag: "textarea" })).toBeNull()

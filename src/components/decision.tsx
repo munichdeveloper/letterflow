@@ -38,7 +38,7 @@ export function LeadDecision(props: Props) {
     if (!bar) return
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
-      const action = shortcutAction({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, targetTag: t?.tagName, isContentEditable: t?.isContentEditable })
+      const action = shortcutAction({ key: e.key, repeat: e.repeat, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, targetTag: t?.tagName, isContentEditable: t?.isContentEditable })
       if (!action) return
       if (action === "approve" && canApprove && !pending) { e.preventDefault(); approveForm.current?.requestSubmit() }
       else if (action === "reject" && props.canReject) { e.preventDefault(); setRejecting(true) }
