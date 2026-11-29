@@ -119,8 +119,8 @@ const ALLOWED = new Set([
   "letter_ready>letter_approved", "letter_ready>researched", "letter_ready>rejected", "letter_approved>queued", "letter_approved>researched", "letter_approved>rejected", "queued>sent",
 ])
 
-function memoryStore() {
-  const campaign: CampaignRow = { id: "c1", key: "dsb-agenturen", title: "T", offer: "dsb", segment: "Akquiseagenturen", letter: {}, interest_balancing_ref: "doc", status: "active", environment: "test" }
+function memoryStore(environment: CampaignRow["environment"] = "test") {
+  const campaign: CampaignRow = { id: "c1", key: "dsb-agenturen", title: "T", offer: "dsb", segment: "Akquiseagenturen", letter: {}, interest_balancing_ref: "doc", status: "active", environment }
   const leads = new Map<string, LeadRow>()
   const evidence = new Map<string, { ref: string; kind: "fact" | "hypothesis" }[]>()
   const proposals: ProposalRow[] = []
@@ -179,6 +179,8 @@ function memoryStore() {
 function fakeDeps(overrides: Partial<ChainDeps> = {}) {
   const pdfs = new Map<string, Uint8Array>()
   const uploads: string[] = []
+  const uploadEnvs: string[] = []
+  const syncEnvs: string[] = []
   const seeds: Seed[] = []
   const deps: ChainDeps = {
     async setupPages(seed) { seeds.push(seed) },
@@ -187,21 +189,21 @@ function fakeDeps(overrides: Partial<ChainDeps> = {}) {
       return new Map(pdfs)
     },
     async readLetter(_c, slug) { return pdfs.get(slug) },
-    async upload(_c, slug) { uploads.push(slug); return { action: "created", status: "created" } },
+    async upload(_c, slug, _co, _pdf, environment) { uploads.push(slug); uploadEnvs.push(environment); return { action: "created", status: "created" } },
     async privacyScore() { return { personal: 0.05, choice: "company", model: "jev-latest" } },
-    async sync() { return "sent" },
+    async sync(_c, _slug, environment) { syncEnvs.push(environment); return "sent" },
     log() {},
     ...overrides,
   }
-  return { deps, pdfs, uploads, seeds }
+  return { deps, pdfs, uploads, seeds, uploadEnvs, syncEnvs }
 }
 
 const log = () => {}
 
 describe("chain", () => {
-  it("runs a lead from import to sent, stopping at every human gate", async () => {
-    const { store, leads } = memoryStore()
-    const { deps, pdfs, uploads, seeds } = fakeDeps()
+  it.each(["test", "production"] as const)("runs a %s campaign lead from import to sent, stopping at every human gate", async (environment) => {
+    const { store, leads } = memoryStore(environment)
+    const { deps, pdfs, uploads, seeds, uploadEnvs, syncEnvs } = fakeDeps()
     expect(await importLeads(store, { campaign: "dsb-agenturen", agent: "claude", leads: [candidate()] }, log)).toMatchObject({ checked: 1 })
     const lead = () => leads.get("beispiel-vertrieb.de")!
 
@@ -226,6 +228,9 @@ describe("chain", () => {
     await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "letter", "johannes")
     await advance(store, deps, "dsb-agenturen")
     expect(uploads).toEqual(["beispiel-vertrieb"])
+    expect(seeds[0].environment).toBe(environment)
+    expect(uploadEnvs).toEqual([environment])
+    expect(syncEnvs).toEqual([environment])
     expect(lead().state).toBe("sent")
   })
 
@@ -263,7 +268,13 @@ describe("chain", () => {
 
   it("uploads a lead that is not suppressed and queues it", async () => {
     const { store, leads } = memoryStore()
-    const { deps, uploads } = fakeDeps({ async sync() { return undefined } })
+    const syncEnvs: string[] = []
+    const { deps, uploads } = fakeDeps({
+      async sync(_c, _slug, environment) {
+        syncEnvs.push(environment)
+        return syncEnvs.length > 1 ? "sent" : undefined
+      },
+    })
     await importLeads(store, { campaign: "dsb-agenturen", agent: "claude", leads: [candidate()] }, log)
     await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "lead", "johannes")
     await importProposals(store, { campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: "beispiel-vertrieb.de", ...proposal() }] }, log)
@@ -275,6 +286,10 @@ describe("chain", () => {
     await advance(store, deps, "dsb-agenturen")
     expect(uploads).toEqual(["beispiel-vertrieb"])
     expect(leads.get("beispiel-vertrieb.de")).toMatchObject({ state: "queued" })
+    await advance(store, deps, "dsb-agenturen")
+    expect(syncEnvs).toEqual(["test", "test"])
+    expect(uploads).toEqual(["beispiel-vertrieb"])
+    expect(leads.get("beispiel-vertrieb.de")).toMatchObject({ state: "sent" })
   })
 
   it("a new proposal revision drops the page approval", async () => {

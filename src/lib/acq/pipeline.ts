@@ -23,7 +23,8 @@ export type SeedPage = {
   offer: string
   letter: { address: string[]; subject: string; body: string[] }
 }
-export type Seed = { campaign: string; letter: Record<string, unknown>; pages: SeedPage[] }
+export type CampaignEnvironment = "test" | "production"
+export type Seed = { campaign: string; environment: CampaignEnvironment; letter: Record<string, unknown>; pages: SeedPage[] }
 
 export type UploadOutcome = { action: "created" | "skipped" | "failed" | "unclear"; status: string; error?: string }
 
@@ -35,11 +36,11 @@ export interface ChainDeps {
   /** Freigegebene PDF lesen, wie sie auf der Platte liegt. */
   readLetter(campaign: string, slug: string): Promise<Uint8Array | undefined>
   /** In die Versand-Outbox und zu Pingen (Sandbox) laden. */
-  upload(campaign: string, slug: string, company: string, pdf: Uint8Array): Promise<UploadOutcome>
+  upload(campaign: string, slug: string, company: string, pdf: Uint8Array, environment: CampaignEnvironment): Promise<UploadOutcome>
   /** Letzte Prüfung vor dem Versand: Jev schätzt, ob die Kontaktdaten personenbezogen sind. Wirft, wenn Jev nicht antwortet. */
   privacyScore(contact: Contact): Promise<PrivacyScore>
   /** Status beim Anbieter abgleichen; liefert den Outbox-Status. */
-  sync(campaign: string, slug: string): Promise<string | undefined>
+  sync(campaign: string, slug: string, environment: CampaignEnvironment): Promise<string | undefined>
   log(line: string): void
 }
 
@@ -152,7 +153,7 @@ async function seedFor(store: AcqStore, campaign: CampaignRow, leads: LeadRow[],
     if (approvedOnly && proposal.revision !== lead.approved_revision) throw new Error(`${lead.domain}: freigegeben ist Revision ${lead.approved_revision}, neueste ist ${proposal.revision}`)
     pages.push(seedPage(campaign, lead, ProposalSchema.parse(proposal.content)))
   }
-  return { campaign: campaign.key, letter: campaign.letter, pages }
+  return { campaign: campaign.key, environment: campaign.environment, letter: campaign.letter, pages }
 }
 
 export async function advance(store: AcqStore, deps: ChainDeps, campaignKey: string, options: { privacyMax?: number } = {}) {
@@ -215,7 +216,7 @@ export async function advance(store: AcqStore, deps: ChainDeps, campaignKey: str
         deps.log(`✗ ${lead.domain}: auf der Sperrliste, nicht hochgeladen`)
         continue
       }
-      const result = await deps.upload(campaign.key, lead.slug!, lead.company, pdf)
+      const result = await deps.upload(campaign.key, lead.slug!, lead.company, pdf, campaign.environment)
       if (result.action === "created" || result.action === "skipped") {
         await store.transition(lead.id, "queued", SYSTEM, null, { outbox_status: result.status, privacy })
         deps.log(`→ ${lead.domain}: Jev ${percent} % personenbezogen, in der Outbox (${result.status})`)
@@ -230,7 +231,7 @@ export async function advance(store: AcqStore, deps: ChainDeps, campaignKey: str
   // 4. Status beim Anbieter
   for (const lead of await store.leads(campaign.id, ["queued"])) {
     try {
-      const status = await deps.sync(campaign.key, lead.slug!)
+      const status = await deps.sync(campaign.key, lead.slug!, campaign.environment)
       if (status === "sent") {
         await store.transition(lead.id, "sent", SYSTEM)
         deps.log(`✓ ${lead.domain}: versendet`)
