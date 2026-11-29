@@ -4,7 +4,7 @@ import { assessConfig, configEnv, configValue, parseTagged } from "@/lib/config-
 // Erfundene Werte, keine echten Zugänge.
 const TEST = {
   ACQ_DATABASE_URL: "test:postgresql://bos_automation:pw@db.example.test:5432/postgres",
-  DIRECTUS_SETUP_TOKEN: "test:directus-token",
+  DIRECTUS_SETUP_TOKEN: "neutrales-directus-token",
   PINGEN_CLIENT_ID: "test:id",
   PINGEN_CLIENT_SECRET: "test:secret",
   TYPESAFE_API_KEY: "neutraler-schluessel",
@@ -48,9 +48,9 @@ describe("Umgebung der Instanz", () => {
   })
 
   it("sperrt bei einem kennzeichnungspflichtigen Wert ohne Kennzeichen", () => {
-    const result = assessConfig({ ...TEST, DIRECTUS_SETUP_TOKEN: "ohne-kennzeichen" })
+    const result = assessConfig({ ...TEST, PINGEN_CLIENT_ID: "ohne-kennzeichen" })
     expect(result.status).toBe("error")
-    expect(result.problems).toEqual(["DIRECTUS_SETUP_TOKEN ist nicht als test: oder prod: gekennzeichnet."])
+    expect(result.problems).toEqual(["PINGEN_CLIENT_ID ist nicht als test: oder prod: gekennzeichnet."])
   })
 
   it("zählt weitere Quellen mit, z. B. Pingen Produktion in den Einstellungen", () => {

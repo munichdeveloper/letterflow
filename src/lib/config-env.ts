@@ -2,12 +2,12 @@
  * Umgebung der Instanz aus der Konfiguration selbst ableiten (statt einer eigenen Variable, die man falsch setzen kann).
  *
  * Jeder Wert, der auf ein System mit Test- und Echtbetrieb zeigt, trägt sein Kennzeichen als Präfix im Wert:
- *   ACQ_DATABASE_URL=test:postgresql://…    DIRECTUS_SETUP_TOKEN=prod:abc…
+ *   ACQ_DATABASE_URL=test:postgresql://…    PINGEN_CLIENT_SECRET=prod:abc…
  * Das Präfix wandert mit dem Wert: Wer einen Produktionswert in die Testumgebung kopiert, kopiert „prod:“ mit.
  * Vor der Verwendung wird es entfernt (configValue/configEnv).
  *
  * Neutral (ohne Präfix) sind Werte, die es nur einmal gibt oder die je Instanz ohnehin frei gewählt werden:
- * TYPESAFE_API_KEY, LETTERFLOW_USERS, LETTERFLOW_SESSION_SECRET, LETTERFLOW_MCP_CLIENTS, ACQ_DATABASE_CA_CERT.
+ * DIRECTUS_SETUP_TOKEN und TYPESAFE_API_KEY (Test nutzt dieselben Instanzen wie Produktion), LETTERFLOW_USERS, LETTERFLOW_SESSION_SECRET, LETTERFLOW_MCP_CLIENTS, ACQ_DATABASE_CA_CERT.
  *
  * Ergebnis (assessConfig):
  * - production: mindestens ein Wert ist „prod“, keiner „test“ – kein Band.
@@ -25,7 +25,6 @@ type Env = Record<string, string | undefined>
 export const TAGGED_KEYS = [
   "ACQ_DATABASE_URL",
   "ACQ_MIGRATION_DATABASE_URL",
-  "DIRECTUS_SETUP_TOKEN",
   "PINGEN_CLIENT_ID",
   "PINGEN_CLIENT_SECRET",
 ] as const

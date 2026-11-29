@@ -14,7 +14,7 @@ export default async function LoginPage() {
         <div className="card config-error" role="alert">
           <strong>Login gesperrt: Konfiguration widersprüchlich</strong>
           <ul>{instance.problems.map((p) => <li key={p}>{p}</li>)}</ul>
-          <p className="muted">Jeder Zugang zu Datenbank, Directus und Pingen braucht das Kennzeichen <code>test:</code> oder <code>prod:</code> vor dem Wert, und alle müssen zur selben Umgebung gehören. Siehe README, Abschnitt „Login“.</p>
+          <p className="muted">Jeder Zugang zu Datenbank und Pingen braucht das Kennzeichen <code>test:</code> oder <code>prod:</code> vor dem Wert, und alle müssen zur selben Umgebung gehören. Siehe README, Abschnitt „Login“.</p>
         </div>
       )}
       <LoginForm disabled={blocked} />

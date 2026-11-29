@@ -109,8 +109,9 @@ Produktion gilt in Test nicht.
 
 **Test oder Produktion** ergibt sich aus der Konfiguration selbst (`src/lib/config-env.ts`), nicht aus einer eigenen
 Variable: Jeder Zugang zu einem System mit Test- und Echtbetrieb trägt sein Kennzeichen vor dem Wert, `test:` oder `prod:`
-(`ACQ_DATABASE_URL`, `ACQ_MIGRATION_DATABASE_URL`, `DIRECTUS_SETUP_TOKEN`, `PINGEN_CLIENT_ID`, `PINGEN_CLIENT_SECRET`).
-Das Kennzeichen wandert mit dem Wert; vor der Verwendung wird es entfernt. Neutral bleiben `TYPESAFE_API_KEY`,
+(`ACQ_DATABASE_URL`, `ACQ_MIGRATION_DATABASE_URL`, `PINGEN_CLIENT_ID`, `PINGEN_CLIENT_SECRET`).
+Das Kennzeichen wandert mit dem Wert; vor der Verwendung wird es entfernt. Neutral bleiben `DIRECTUS_SETUP_TOKEN` und
+`TYPESAFE_API_KEY` (Test nutzt dieselben Directus- und TypeSafe-Instanzen wie Produktion),
 `LETTERFLOW_USERS`, `LETTERFLOW_SESSION_SECRET`, `LETTERFLOW_MCP_CLIENTS` und `ACQ_DATABASE_CA_CERT`. Zusätzlich zählt die
 Pingen-Einstellung „Produktion“ unter **Systeme** als Produktionswert.
 
@@ -207,7 +208,7 @@ Releases, die App hängt per `depends_on: service_completed_successfully` an ihm
 Container (`Dockerfile`), z. B. über Coolify. Die App braucht ausgehend: Supabase, Directus, Pingen, api.typesafe.ai.
 
 **Testumgebung (Coolify):** Dieselbe App aus `main` (Dockerfile-Build), alle Zugänge mit `test:` gekennzeichnet, eigenen
-Nutzern, eigenem Session-Secret und eigenen Schlüsseln. Sie hat ein eigenes Postgres statt der Business-OS-Datenbank:
+Nutzern, eigenem Session-Secret und eigener Pingen-Instanz; Directus und TypeSafe teilt sie mit Produktion. Sie hat ein eigenes Postgres statt der Business-OS-Datenbank:
 Rollen und ein Mindestgerüst von `core` werden einmalig angelegt, darauf die acq-Migrationen aus business-os, danach die
 Migrationen dieses Repos über `scripts/migrate.ts` (als Post-Deployment-Befehl). Die Datenbank läuft mit TLS; ihr
 CA-Zertifikat steht in `ACQ_DATABASE_CA_CERT`.
