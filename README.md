@@ -69,9 +69,8 @@ Die übrigen Einstellungen (Directus-URL, Collection, Website-URL, Pingen-Organi
 
 ## Einrichten
 
-1. Migrationen aus `supabase/migrations/` der Reihe nach in der Business-OS-Datenbank einspielen
-   (`20261120150000_acq_integrations.sql`, `20261120160000_acq_letter_pdfs.sql`, `20261120170000_acq_chain_runs.sql`,
-   `20261121100000_acq_interest_balancings.sql`).
+1. Migrationen aus `supabase/migrations/` einspielen: `ACQ_MIGRATION_DATABASE_URL=… node --experimental-strip-types
+   scripts/migrate.ts` (Produktion macht das der Deploy, siehe „Migrationen“).
 2. `.env.example` nach `.env.local` kopieren und ausfüllen. Passwort-Hash je Person: `npm run user:hash -- <name>`.
 3. `npm install`, dann `npm run dev`.
 
@@ -167,6 +166,26 @@ console.log(await client.callTool({ name: "letterflow_run_pipeline", arguments: 
 
 `tests/mcp.test.ts` prüft Handshake, Tool-Aufruf und Authentifizierung mit genau diesem SDK-Client gegen den
 Handler. Andere Clients (z. B. ChatGPT) sind nicht getestet. Der Endpunkt gehört hinter HTTPS (Coolify/Proxy).
+
+## Migrationen
+
+Der Deploy spielt neue Dateien aus `supabase/migrations/` selbst ein, bevor die neue App-Version startet: Der einmalige
+Compose-Dienst `migrate` (`scripts/migrate.ts`, Logik in `src/lib/migrations/runner.ts`) läuft mit dem Image des
+Releases, die App hängt per `depends_on: service_completed_successfully` an ihm.
+
+- Buchführung in `acq.letterflow_migrations` (Dateiname, SHA-256, `applied` oder `baseline`). Die Supabase-Historie teilt
+  sich letterflow mit business-os und trägt die Zeitstempel der Handeinspielung, deshalb kein `supabase db push`. Beim
+  ersten Lauf werden Dateien, deren Name (ohne Zeitstempel) schon in `supabase_migrations.schema_migrations` steht, nur als
+  `baseline` vermerkt.
+- Jede Datei läuft mit ihrem Vermerk in einer Transaktion (`lock_timeout` 15 s), unter einem Advisory Lock. Schlägt
+  eine fehl, bleibt die Datenbank auf dem Stand davor, die neue App startet nicht, der Deploy scheitert und startet das
+  vorige Release (`deploy.rollback`). Migrationen werden nicht zurückgedreht: Sie müssen zur vorigen App-Version passen
+  (erst erweitern, später aufräumen).
+- Eine schon eingespielte Datei nicht mehr ändern, sondern eine neue anlegen; Änderungen meldet der Lauf als Warnung.
+- Zugang: `ACQ_MIGRATION_DATABASE_URL` (Rolle mit DDL-Rechten auf `acq`, Supabase Session Pooler, Port 5432) als
+  Secret der GitHub-Umgebung `production`, über `deploy.secrets` in `.sf-deploy.env` des Releases. Nur `migrate` nutzt
+  ihn, die App bleibt bei `bos_automation`. Fehlt er, startet die neue Version nicht.
+- `tests/migrate-db.test.ts` prüft den Runner gegen das Testgerüst des Kerns (in der CI Pflicht).
 
 ## Betrieb
 

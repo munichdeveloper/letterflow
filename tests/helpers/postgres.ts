@@ -21,6 +21,15 @@ export type TestDatabase = {
   stop(): Promise<void>
 }
 
+/** Alle Dateien aus supabase/migrations/ in Dateinamen-Reihenfolge. */
+export function migrationFiles() {
+  const dir = join(ROOT, "supabase", "migrations")
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .map((name) => ({ name, sql: readFileSync(join(dir, name), "utf8") }))
+}
+
 type Server = { connect(): Sql; stop(): Promise<void> }
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
@@ -90,8 +99,11 @@ async function local(bin: string): Promise<Server> {
   }
 }
 
-/** Startet die Test-Datenbank mit allen Migrationen oder liefert den Grund, warum kein Postgres verfügbar ist. */
-export async function startTestDatabase(): Promise<TestDatabase | { skip: string }> {
+/**
+ * Startet die Test-Datenbank mit allen Migrationen oder liefert den Grund, warum kein Postgres verfügbar ist.
+ * Mit `migrations: false` nur das Testgerüst des Kerns (für die Tests des Migrations-Runners).
+ */
+export async function startTestDatabase(options: { migrations?: boolean } = {}): Promise<TestDatabase | { skip: string }> {
   const url = process.env.ACQ_TEST_DATABASE_URL
   const bin = url ? undefined : findPgBin()
   let server: Server
@@ -106,10 +118,7 @@ export async function startTestDatabase(): Promise<TestDatabase | { skip: string
   try {
     const admin = server.connect()
     await admin.unsafe(readFileSync(join(ROOT, "tests", "fixtures", "acq-core-stub.sql"), "utf8"))
-    const migrations = join(ROOT, "supabase", "migrations")
-    for (const file of readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort()) {
-      await admin.unsafe(readFileSync(join(migrations, file), "utf8"))
-    }
+    for (const file of options.migrations === false ? [] : migrationFiles()) await admin.unsafe(file.sql)
     const app = server.connect()
     await app`set role bos_automation`
     return { admin, app, stop: () => server.stop() }

@@ -14,6 +14,11 @@ ENV NODE_ENV=production \
 COPY --from=build --chown=node:node /app/package.json /app/next.config.ts ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.next ./.next
+# Migrations-Runner für den Compose-Dienst migrate (läuft vor der App, siehe compose.yaml).
+COPY --from=build --chown=node:node /app/supabase/migrations ./supabase/migrations
+COPY --from=build --chown=node:node /app/scripts/migrate.ts ./scripts/migrate.ts
+COPY --from=build --chown=node:node /app/src/lib/migrations/runner.ts ./src/lib/migrations/runner.ts
+COPY --from=build --chown=node:node /app/src/lib/server/database-tls.ts ./src/lib/server/database-tls.ts
 USER node
 EXPOSE 3000
 CMD ["node", "node_modules/next/dist/bin/next", "start"]

@@ -3,6 +3,27 @@
 # Konfiguration bleibt auf dem Host in /docker/letterflow/.env (Variablen siehe .env.example), LETTERFLOW_HOST optional.
 name: letterflow
 services:
+  # Einmaliger Lauf vor jeder App-Version: spielt fehlende Migrationen aus supabase/migrations/ ein (scripts/migrate.ts).
+  # Schlägt er fehl, startet die App nicht, `docker compose up --wait` scheitert und der Factory-Deploy startet das
+  # vorige Release (deploy.rollback). ACQ_MIGRATION_DATABASE_URL kommt über deploy.secrets in .sf-deploy.env.
+  migrate:
+    image: letterflow:${SF_RELEASE_SHA:-local}
+    pull_policy: never
+    command: [node, --experimental-strip-types, --disable-warning=ExperimentalWarning, scripts/migrate.ts]
+    restart: 'no'
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+    env_file:
+      - path: .env
+        required: false
+      - path: .sf-deploy.env
+        required: false
+    mem_limit: 256m
   app:
     image: letterflow:${SF_RELEASE_SHA:-local}
     build:
@@ -18,6 +39,9 @@ services:
       options: { max-size: 10m, max-file: '3' }
     env_file: .env
     mem_limit: 512m
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r=>{if(r.status>=500)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 15s
