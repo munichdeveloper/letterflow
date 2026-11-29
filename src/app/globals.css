@@ -87,3 +87,27 @@ button.secondary { background: transparent; color: var(--accent); }
 .inbox .tag.lead { background: #ede9fe; color: #5b21b6; }
 .inbox .detail { padding: 24px; }
 .inbox .empty { padding: 40px 24px; color: var(--muted); }
+.inbox .detail { padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.inbox .detail .head { padding: 18px 24px 0; }
+.inbox .detail .head h1 { margin: 0 0 2px; }
+.inbox .tabs { display: flex; gap: 20px; padding: 0 24px; border-bottom: 1px solid var(--line); margin-top: 12px; }
+.inbox .tabs a { padding: 8px 0; color: var(--muted); border-bottom: 2px solid transparent; }
+.inbox .tabs a.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.inbox .review { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; background: var(--soft); padding: 20px 24px; align-items: start; }
+.inbox .sheet { background: #fff; color: #1a1d23; width: 420px; min-height: 594px; padding: 32px; box-shadow: 0 2px 12px rgba(0, 0, 0, .18); font: 11px/1.5 var(--font-serif); position: relative; box-sizing: border-box; }
+.inbox .sheet .from { font-size: 8px; text-decoration: underline; color: #555; }
+.inbox .sheet .place { text-align: right; }
+.inbox .sheet p { margin: 0 0 8px; }
+.inbox .sheet .qr { position: absolute; right: 32px; bottom: 56px; width: 48px; height: 48px; border: 1px dashed #999; font-size: 8px; display: flex; align-items: center; justify-content: center; }
+.inbox .sheet .foot { position: absolute; left: 32px; right: 32px; bottom: 14px; font-size: 7px; color: #555; border-top: 1px solid #ddd; padding-top: 4px; }
+.inbox .browser { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; width: 520px; max-width: 100%; overflow: hidden; }
+.inbox .browser .url { background: var(--soft); border-bottom: 1px solid var(--line); padding: 6px 12px; font: 12px var(--font-mono); color: var(--muted); }
+.inbox .browser .body { padding: 16px 20px; }
+.inbox .obs { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 6px 10px; margin: 8px 0; }
+.inbox .side .card h3 { margin: 0 0 8px; font-size: 13px; }
+.inbox .ref { font: 11px var(--font-mono); background: var(--accent-soft); color: var(--accent); padding: 1px 5px; border-radius: 3px; }
+.inbox .actionbar { position: sticky; bottom: 0; background: #fff; color: #1a1d23; border-top: 1px solid var(--line); padding: 10px 24px; }
+.inbox .actionbar .row { display: flex; gap: 10px; align-items: center; }
+.inbox .actionbar .reject { margin-bottom: 8px; }
+.inbox .actionbar .hint { margin-left: auto; font-size: 12px; }
+button.danger { background: transparent; color: var(--bad); border-color: var(--bad); }

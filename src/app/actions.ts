@@ -182,6 +182,7 @@ export async function decideLead(_: FormState, form: FormData): Promise<FormStat
   }
   revalidatePath(`/campaigns/${campaign}`)
   revalidatePath(`/campaigns/${campaign}/leads/${domain}`)
+  revalidatePath("/")
   return { ok: "Gespeichert." }
 }
 
