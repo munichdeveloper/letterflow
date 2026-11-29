@@ -1,12 +1,13 @@
 import "server-only"
 import postgres from "postgres"
+import { configValue } from "@/lib/config-env"
 import { databaseTlsOptions } from "@/lib/server/database-tls"
 
 let connection: ReturnType<typeof postgres> | undefined
 
 /** Business-OS-Datenbank, Schema acq. Login mit Rolle bos_automation; Zustände nur über acq.transition. */
 export function db() {
-  const url = process.env.ACQ_DATABASE_URL
+  const url = configValue("ACQ_DATABASE_URL")
   if (!url) throw new Error("ACQ_DATABASE_URL fehlt (Business-OS-Datenbank, Login mit Rolle bos_automation).")
   connection ??= postgres(url, {
     ssl: databaseTlsOptions(process.env.ACQ_DATABASE_CA_CERT),

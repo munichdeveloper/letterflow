@@ -107,10 +107,17 @@ Login je Person, weil jede Freigabe einem Menschen zugeordnet wird. Nutzer stehe
 Nutzer und Secret gelten je Deployment: Test bekommt eigene Passwörter und ein eigenes Secret, ein Cookie der
 Produktion gilt in Test nicht.
 
-`LETTERFLOW_ENVIRONMENT` (`test` oder `production`) kennzeichnet die ganze Instanz (`src/lib/deployment.ts`): Bei `test`
-zeigt jede Seite inklusive Login ein gelbes Band „Testumgebung“ und der Tab-Titel beginnt mit „[Test]“. Produktion
-sieht aus wie bisher. Fehlt der Wert oder ist er unbekannt, erscheint ein rotes Band „Umgebung nicht gesetzt“; die App
-nimmt nie still Produktion an. Das ist unabhängig von der Umgebung einer Kampagne (`acq.campaigns.environment`).
+**Test oder Produktion** ergibt sich aus der Konfiguration selbst (`src/lib/config-env.ts`), nicht aus einer eigenen
+Variable: Jeder Zugang zu einem System mit Test- und Echtbetrieb trägt sein Kennzeichen vor dem Wert, `test:` oder `prod:`
+(`ACQ_DATABASE_URL`, `ACQ_MIGRATION_DATABASE_URL`, `DIRECTUS_SETUP_TOKEN`, `PINGEN_CLIENT_ID`, `PINGEN_CLIENT_SECRET`).
+Das Kennzeichen wandert mit dem Wert; vor der Verwendung wird es entfernt. Neutral bleiben `TYPESAFE_API_KEY`,
+`LETTERFLOW_USERS`, `LETTERFLOW_SESSION_SECRET`, `LETTERFLOW_MCP_CLIENTS` und `ACQ_DATABASE_CA_CERT`. Zusätzlich zählt die
+Pingen-Einstellung „Produktion“ unter **Systeme** als Produktionswert.
+
+- Nur `test:` oder neutral: gelbes Band „Testumgebung“ auf jeder Seite inklusive Login, Tab-Titel „[Test] letterflow“.
+- Mindestens ein `prod:` und kein `test:`: Produktion, kein Band.
+- Gemischt, oder ein Zugang ohne Kennzeichen: Login gesperrt. Die Login-Seite nennt die betroffenen Variablen (nie
+  Werte), Felder und Button sind deaktiviert, die Login-Aktion lehnt ab und laufende Sitzungen enden.
 
 ## MCP-Endpunkt
 
@@ -199,7 +206,7 @@ Releases, die App hängt per `depends_on: service_completed_successfully` an ihm
 
 Container (`Dockerfile`), z. B. über Coolify. Die App braucht ausgehend: Supabase, Directus, Pingen, api.typesafe.ai.
 
-**Testumgebung (Coolify):** Dieselbe App aus `main` (Dockerfile-Build) mit `LETTERFLOW_ENVIRONMENT=test`, eigenen
+**Testumgebung (Coolify):** Dieselbe App aus `main` (Dockerfile-Build), alle Zugänge mit `test:` gekennzeichnet, eigenen
 Nutzern, eigenem Session-Secret und eigenen Schlüsseln. Sie hat ein eigenes Postgres statt der Business-OS-Datenbank:
 Rollen und ein Mindestgerüst von `core` werden einmalig angelegt, darauf die acq-Migrationen aus business-os, danach die
 Migrationen dieses Repos über `scripts/migrate.ts` (als Post-Deployment-Befehl). Die Datenbank läuft mit TLS; ihr

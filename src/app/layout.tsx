@@ -1,15 +1,18 @@
 import type { Metadata } from "next"
 import { connection } from "next/server"
 import type { ReactNode } from "react"
-import { readDeployment } from "@/lib/deployment"
+import { instanceAssessment } from "@/lib/server/instance"
 import "./globals.css"
 
 const DESCRIPTION = "Briefakquise: Kampagnen und angebundene Systeme"
 
-// LETTERFLOW_ENVIRONMENT wird zur Laufzeit gelesen (nicht beim Build), damit dasselbe Image in Test und Produktion läuft.
+const TITLE_PREFIX = { test: "[Test] ", production: "", error: "[Konfigurationsfehler] " } as const
+
+// Die Umgebung ergibt sich zur Laufzeit aus den gekennzeichneten Zugängen (src/lib/config-env.ts), nicht beim Build.
 export async function generateMetadata(): Promise<Metadata> {
   await connection()
-  return { title: `${readDeployment().titlePrefix}letterflow`, description: DESCRIPTION }
+  const { status } = await instanceAssessment()
+  return { title: `${TITLE_PREFIX[status]}letterflow`, description: DESCRIPTION }
 }
 
 const FONTS =
@@ -17,13 +20,12 @@ const FONTS =
 
 async function EnvironmentBanner() {
   await connection()
-  const deployment = readDeployment()
-  if (!deployment.banner) return null
-  return (
-    <div className={`env-banner env-${deployment.kind}`} role="status" data-environment={deployment.kind}>
-      {deployment.banner}
-    </div>
-  )
+  const { status } = await instanceAssessment()
+  if (status === "production") return null
+  const text = status === "test"
+    ? "Testumgebung: keine echten Daten, kein echter Versand"
+    : "Konfiguration widersprüchlich: Test- und Produktionszugänge gemischt oder nicht gekennzeichnet"
+  return <div className={`env-banner env-${status}`} role="status" data-environment={status}>{text}</div>
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {

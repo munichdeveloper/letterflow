@@ -35,10 +35,14 @@
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font-sans); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-/* Band für die ganze Instanz (LETTERFLOW_ENVIRONMENT), auf jeder Seite inklusive Login, siehe src/lib/deployment.ts */
+/* Band für die ganze Instanz aus den gekennzeichneten Zugängen, auf jeder Seite inklusive Login, siehe src/lib/config-env.ts */
 .env-banner { position: sticky; top: 0; z-index: 50; padding: 6px 16px; text-align: center; font-weight: 700; font-size: 13px; letter-spacing: .02em; }
 .env-banner.env-test { background: repeating-linear-gradient(-45deg, #f59e0b, #f59e0b 14px, #fbbf24 14px, #fbbf24 28px); color: #1a1d23; }
-.env-banner.env-unset { background: #b91c1c; color: #ffffff; }
+fieldset:disabled input, fieldset:disabled button { opacity: .5; cursor: not-allowed; }
+.config-error { border-color: var(--bad); }
+.config-error strong { color: var(--bad); }
+.config-error ul { margin: 8px 0; padding-left: 18px; }
+.env-banner.env-error { background: #b91c1c; color: #ffffff; }
 header.top { display: flex; gap: 22px; align-items: center; height: 52px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
 header.top .brand { font-weight: 700; font-size: 16px; display: flex; gap: 8px; align-items: center; color: var(--text); }
 header.top .brand i { font-style: normal; color: var(--accent); }
