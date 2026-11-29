@@ -122,11 +122,11 @@ merge:
     maxFiles: 60
     maxContextBytes: 250000
   postMergeWorkflows: []
-  # Risk-based auto-merge like Controla and geschaeftsideen-web: up to medium risk on its own, above that a person approves.
+  # Risk-based auto-merge (Johannes, 2026-11-29): Factory merges up to high risk on its own; only critical needs a person.
   risk:
     enabled: true
     mode: enforce
-    autoMergeUpTo: medium
+    autoMergeUpTo: high
     assessor:
       provider: openai
 
