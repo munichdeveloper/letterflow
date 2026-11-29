@@ -3,7 +3,7 @@ import type { Evidence, LeadCandidate, LeadState } from "./contracts"
 
 /** Zugriff auf das Schema acq im Business OS (Login mit Rolle bos_automation). Zustände nur über acq.transition. */
 
-export type CampaignRow = { id: string; key: string; title: string; offer: string; segment: string; letter: Record<string, unknown>; interest_balancing_ref: string | null; status: string }
+export type CampaignRow = { id: string; key: string; title: string; offer: string; segment: string; letter: Record<string, unknown>; interest_balancing_ref: string | null; status: string; environment: "test" | "production" }
 export type LeadRow = {
   id: string; campaign_id: string; domain: string; company: string; legal_form: string; street: string; postal_code: string; city: string
   slug: string | null; state: LeadState; state_reason: string | null; resume_state: LeadState | null

@@ -11,6 +11,7 @@ export type CampaignSummary = {
   offer: string
   segment: string
   status: string
+  environment: "test" | "production"
   letter: Record<string, unknown>
   counts: Record<string, number>
   /** Neueste Version der Interessenabwägung (Regel 7) oder null. */
@@ -25,7 +26,7 @@ const LATEST_BALANCING = `(select to_jsonb(b) from (
 export async function listCampaigns() {
   const sql = db()
   return sql<CampaignSummary[]>`
-    select c.key, c.title, c.offer, c.segment, c.status, c.letter, ${sql.unsafe(LATEST_BALANCING)},
+    select c.key, c.title, c.offer, c.segment, c.status, c.environment, c.letter, ${sql.unsafe(LATEST_BALANCING)},
            coalesce((select jsonb_object_agg(state, n) from (
               select l.state, count(*)::int as n from acq.leads l where l.campaign_id = c.id group by l.state) s), '{}'::jsonb) as counts
     from acq.campaigns c
@@ -35,7 +36,7 @@ export async function listCampaigns() {
 export async function getCampaign(key: string) {
   const sql = db()
   const [row] = await sql<CampaignSummary[]>`
-    select c.key, c.title, c.offer, c.segment, c.status, c.letter, '{}'::jsonb as counts, ${sql.unsafe(LATEST_BALANCING)}
+    select c.key, c.title, c.offer, c.segment, c.status, c.environment, c.letter, '{}'::jsonb as counts, ${sql.unsafe(LATEST_BALANCING)}
     from acq.campaigns c where c.key = ${key}`
   return row
 }
@@ -64,8 +65,8 @@ export async function campaignLeads(key: string) {
 export async function createCampaign(input: CampaignInput) {
   const sql = db()
   const [row] = await sql<{ key: string }[]>`
-    insert into acq.campaigns (key, title, offer, segment, letter, status)
-    values (${input.key}, ${input.title}, ${input.offer}, ${input.segment}, ${sql.json(input.letter)}, ${input.status})
+    insert into acq.campaigns (key, title, offer, segment, letter, status, environment)
+    values (${input.key}, ${input.title}, ${input.offer}, ${input.segment}, ${sql.json(input.letter)}, ${input.status}, 'test')
     on conflict (key) do nothing
     returning key`
   if (!row) throw new Error(`Eine Kampagne mit dem Schlüssel „${input.key}“ gibt es schon.`)
