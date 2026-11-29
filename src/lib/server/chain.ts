@@ -36,7 +36,7 @@ export type ChainModules = {
   leadBySlug(campaign: string, slug: string): Promise<LeadRef | undefined>
   outbox: OutboxStore
   /** Pingen-Client, erst beim ersten Upload bzw. Abgleich angelegt. Nur Staging. */
-  pingen(): PingenClient
+  pingen(environment?: "staging"): PingenClient
   fetch: DirectusDeps["fetch"]
   now(): Date
 }
@@ -60,9 +60,9 @@ function defaultModules(sql: Sql, integrations: IntegrationConfig, env: Env): Ch
       return row
     },
     outbox: sqlOutboxStore(sql),
-    pingen() {
-      // pingenConfig und createPingenClient lehnen alles außer „staging“ ab.
-      client ??= createPingenClient(pingenConfig(integrations.pingen, env))
+    pingen(environment) {
+      // pingenConfig und createPingenClient lehnen alles außer „staging“ ab. Testkampagnen erzwingen „staging“.
+      client ??= createPingenClient(pingenConfig(environment ? { ...integrations.pingen, environment } : integrations.pingen, env))
       return client
     },
     fetch: (url, init) => fetch(url, init),
@@ -74,7 +74,7 @@ export function chainDeps(
   sql: Sql,
   integrations: IntegrationConfig,
   env: Env = process.env,
-  options: { log?: (line: string) => void; modules?: Partial<ChainModules> } = {},
+  options: { log?: (line: string) => void; modules?: Partial<ChainModules>; outboxEnvironment?: "sandbox" | "production" } = {},
 ): ChainDeps {
   const m: ChainModules = { ...defaultModules(sql, integrations, env), ...options.modules }
   const directus = (): DirectusDeps => ({
@@ -125,9 +125,16 @@ export function chainDeps(
       return m.readLetterPdf(row.id, row.letter_pdf_sha256)
     },
 
-    async upload(campaign, slug, company, pdf): Promise<UploadOutcome> {
-      assertStaging()
-      const result = await m.uploadLetter({ store: m.outbox, pingen: m.pingen(), campaign, slug, company, pdf })
+    async upload(campaign, slug, company, pdf, environment): Promise<UploadOutcome> {
+      if (environment === "test") {
+        // Testkampagnen: immer Pingen Staging und Outbox „sandbox“, unabhängig von den globalen Einstellungen.
+        if ((options.outboxEnvironment ?? "sandbox") !== "sandbox") {
+          throw new Error(`Testkampagne ${campaign}: Outbox-Umgebung „${options.outboxEnvironment}“ ist nicht erlaubt, nur „sandbox“.`)
+        }
+      } else {
+        assertStaging()
+      }
+      const result = await m.uploadLetter({ store: m.outbox, pingen: m.pingen(environment === "test" ? "staging" : undefined), campaign, slug, company, pdf })
       return { action: result.action, status: result.letter.status, error: "error" in result ? result.error : undefined }
     },
 

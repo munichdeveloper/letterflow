@@ -29,6 +29,7 @@ function page(slug: string, company: string): SeedPage {
 
 const seed: Seed = {
   campaign: "beispiel-kampagne",
+  environment: "production",
   letter: {
     sender: "Beispiel Beratung · Musterweg 1 · 12345 Musterstadt",
     place: "Musterstadt",
@@ -114,12 +115,31 @@ describe("chainDeps", () => {
     f.modules.uploadLetter = vi.fn(async () => ({ slug: "beispiel-gmbh", action: "created" as const, letter }))
     const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
     const pdf = new Uint8Array([1, 2, 3])
-    expect(await deps.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf)).toEqual({ action: "created", status: "created", error: undefined })
+    expect(await deps.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf, "production")).toEqual({ action: "created", status: "created", error: undefined })
 
     const production = { ...integrations, pingen: { ...integrations.pingen, environment: "production" as const } }
     const blocked = chainDeps(sql, production, env, { modules: f.modules, log: () => {} })
-    await expect(blocked.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf)).rejects.toThrow(/staging/)
+    await expect(blocked.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf, "production")).rejects.toThrow(/staging/)
     await expect(blocked.sync(seed.campaign, "beispiel-gmbh")).rejects.toThrow(/staging/)
+    expect(f.modules.uploadLetter).toHaveBeenCalledTimes(1)
+  })
+
+  it("Testkampagne: immer Staging und sandbox, erzwungenes production wirft vor dem Upload", async () => {
+    const f = fakes()
+    const letter = { id: "l1", status: "created" } as LetterRow
+    f.modules.uploadLetter = vi.fn(async () => ({ slug: "beispiel-gmbh", action: "created" as const, letter }))
+    const pdf = new Uint8Array([1, 2, 3])
+    const pingenEnvs: unknown[] = []
+    f.modules.pingen = vi.fn((environment?: "staging") => { pingenEnvs.push(environment); return {} as any })
+    // globale Einstellung production ändert für Testkampagnen nichts
+    const production = { ...integrations, pingen: { ...integrations.pingen, environment: "production" as const } }
+    const deps = chainDeps(sql, production, env, { modules: f.modules, log: () => {} })
+    expect(await deps.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf, "test")).toMatchObject({ action: "created" })
+    expect(pingenEnvs).toEqual(["staging"])
+    expect(f.modules.uploadLetter).toHaveBeenCalledTimes(1)
+
+    const forced = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {}, outboxEnvironment: "production" })
+    await expect(forced.upload(seed.campaign, "beispiel-gmbh", "Beispiel GmbH", pdf, "test")).rejects.toThrow(/sandbox/)
     expect(f.modules.uploadLetter).toHaveBeenCalledTimes(1)
   })
 

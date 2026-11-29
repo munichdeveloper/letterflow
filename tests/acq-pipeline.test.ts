@@ -179,6 +179,7 @@ function memoryStore() {
 function fakeDeps(overrides: Partial<ChainDeps> = {}) {
   const pdfs = new Map<string, Uint8Array>()
   const uploads: string[] = []
+  const uploadEnvs: string[] = []
   const seeds: Seed[] = []
   const deps: ChainDeps = {
     async setupPages(seed) { seeds.push(seed) },
@@ -187,13 +188,13 @@ function fakeDeps(overrides: Partial<ChainDeps> = {}) {
       return new Map(pdfs)
     },
     async readLetter(_c, slug) { return pdfs.get(slug) },
-    async upload(_c, slug) { uploads.push(slug); return { action: "created", status: "created" } },
+    async upload(_c, slug, _co, _pdf, environment) { uploads.push(slug); uploadEnvs.push(environment); return { action: "created", status: "created" } },
     async privacyScore() { return { personal: 0.05, choice: "company", model: "jev-latest" } },
     async sync() { return "sent" },
     log() {},
     ...overrides,
   }
-  return { deps, pdfs, uploads, seeds }
+  return { deps, pdfs, uploads, seeds, uploadEnvs }
 }
 
 const log = () => {}
@@ -201,7 +202,7 @@ const log = () => {}
 describe("chain", () => {
   it("runs a lead from import to sent, stopping at every human gate", async () => {
     const { store, leads } = memoryStore()
-    const { deps, pdfs, uploads, seeds } = fakeDeps()
+    const { deps, pdfs, uploads, seeds, uploadEnvs } = fakeDeps()
     expect(await importLeads(store, { campaign: "dsb-agenturen", agent: "claude", leads: [candidate()] }, log)).toMatchObject({ checked: 1 })
     const lead = () => leads.get("beispiel-vertrieb.de")!
 
@@ -226,6 +227,8 @@ describe("chain", () => {
     await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "letter", "johannes")
     await advance(store, deps, "dsb-agenturen")
     expect(uploads).toEqual(["beispiel-vertrieb"])
+    expect(seeds[0].environment).toBe("test")
+    expect(uploadEnvs).toEqual(["test"])
     expect(lead().state).toBe("sent")
   })
 

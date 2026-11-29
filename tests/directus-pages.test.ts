@@ -11,7 +11,7 @@ function page(slug: string) {
     points: "Punkte", offer: "dsb", letter: { address: ["Beispiel GmbH", "Musterweg 1"], subject: "Betreff", body: ["Text"] },
   }
 }
-const seed = (...slugs: string[]): Seed => ({ campaign: "muster-kampagne", letter: {}, pages: slugs.map(page) })
+const seed = (...slugs: string[]): Seed => ({ campaign: "muster-kampagne", environment: "production", letter: {}, pages: slugs.map(page) })
 
 function fake(handler: (c: Call) => { status?: number; data?: unknown }) {
   const calls: Call[] = []
@@ -30,6 +30,16 @@ function fake(handler: (c: Call) => { status?: number; data?: unknown }) {
 }
 
 describe("Directus-Seiten", () => {
+  it("legt Seiten einer Testkampagne als Entwurf an", async () => {
+    const { calls, deps } = fake((c) => {
+      if (c.method === "GET") return { data: [] }
+      if (c.path === "/items/landingpages") return { data: { id: 7 } }
+      return { data: {} }
+    })
+    await setupPages({ ...seed("beispiel-gmbh"), environment: "test" }, deps)
+    expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ slug: "beispiel-gmbh", status: "draft" })
+  })
+
   it("legt neue Seite und zwei Schlüssel an, ohne Brief", async () => {
     const { calls, deps } = fake((c) => {
       if (c.method === "GET") return { data: [] }

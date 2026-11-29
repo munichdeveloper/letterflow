@@ -79,10 +79,10 @@ export async function setupPages(seed: Seed, deps: DirectusDeps): Promise<void> 
     const { data: found } = await api(deps, "GET", `/items/${pages}?filter[slug][_eq]=${encodeURIComponent(entry.slug)}&fields=id&limit=1`)
     let pageId: string | number | undefined = found?.[0]?.id
     if (pageId === undefined) {
-      const { data } = await api(deps, "POST", `/items/${pages}`, { ...entry, offer: landingOffer(entry.offer), campaign: seed.campaign, status: "published" })
+      const { data } = await api(deps, "POST", `/items/${pages}`, { ...entry, offer: landingOffer(entry.offer), campaign: seed.campaign, status: seed.environment === "test" ? "draft" : "published" })
       pageId = data.id as string | number
     } else {
-      // Texts only: status, campaign and keys stay as they are, so printed QR codes keep working.
+      // Texts only (also for test campaigns): status, campaign and keys stay as they are, so printed QR codes keep working.
       const { slug: _slug, ...texts } = entry
       await api(deps, "PATCH", `/items/${pages}/${pageId}`, { ...texts, offer: landingOffer(entry.offer) })
     }
