@@ -129,6 +129,12 @@ merge:
     autoMergeUpTo: high
     assessor:
       provider: openai
+    # Johannes 2026-11-29: the deploy applies migrations on its own (compose service migrate, PR #81), so every schema
+    # change needs a person.
+    areas:
+      - name: migrations
+        paths: [ "supabase/migrations/**" ]
+        class: critical
 
 # Optional deployment of the default branch (docker-ssh: Docker Compose on a host via SSH).
 # Secrets: DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS and, unless set below, DEPLOY_HOST/DEPLOY_USER.
@@ -153,6 +159,9 @@ deploy:
   keepReleases: 5
   timeoutMinutes: 30
   githubDeployment: false # The wrapper's GitHub environment already records each deployment.
+  # Johannes 2026-11-29: DDL login for the compose service migrate (scripts/migrate.ts), lands in .sf-deploy.env.
+  secrets:
+    ACQ_MIGRATION_DATABASE_URL: ACQ_MIGRATION_DATABASE_URL
 
 # Model router (Johannes, 2026-11-19, SF 0.16.0): TypeSafe Jev picks model and effort per call from these candidates.
 # Without the broker's OpenRouter key, or on low confidence, the configured models run and Slack reports it.
