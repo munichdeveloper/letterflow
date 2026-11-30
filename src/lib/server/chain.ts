@@ -5,7 +5,7 @@ import { advance, type CampaignEnvironment, type ChainDeps, type UploadOutcome }
 import { jevPrivacyScore } from "@/lib/acq/privacy"
 import { sqlAcqStore } from "@/lib/acq/store"
 import { LetterSettingsSchema } from "@/lib/campaigns"
-import { briefUrls, setupPages, type DirectusDeps } from "@/lib/chain/directus-pages"
+import { briefUrls, letterKeyPurpose, setupPages, type DirectusDeps } from "@/lib/chain/directus-pages"
 import { sqlOutboxStore, syncLetter, uploadLetter, type OutboxStore } from "@/lib/chain/letter-outbox"
 import { buildLetterPdf } from "@/lib/chain/letter-pdf"
 import { createPingenClient, pingenConfig, type PingenClient } from "@/lib/chain/pingen"
@@ -112,10 +112,11 @@ export function chainDeps(
 
     async buildLetters(seed) {
       const letter = LetterSettingsSchema.parse(seed.letter)
-      const urls = await m.briefUrls(seed.pages.map((p) => p.slug), directus())
+      const purpose = letterKeyPurpose(seed.environment)
+      const urls = await m.briefUrls(seed.pages.map((p) => p.slug), directus(), purpose)
       const missing = seed.pages.filter((p) => !urls.has(p.slug)).map((p) => p.slug)
       if (missing.length) {
-        throw new Error(`Keine Brief-URL für ${missing.join(", ")}: In Directus fehlt die Seite oder ihr aktiver Schlüssel „brief“.`)
+        throw new Error(`Keine Brief-URL für ${missing.join(", ")}: In Directus fehlt die Seite oder ihr aktiver Schlüssel „${purpose}“.`)
       }
       // Datum in Europe/Berlin: buildLetterPdf formatiert es in dieser Zeitzone.
       const date = m.now()

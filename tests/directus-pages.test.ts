@@ -30,14 +30,26 @@ function fake(handler: (c: Call) => { status?: number; data?: unknown }) {
 }
 
 describe("Directus-Seiten", () => {
-  it("legt Seiten einer Testkampagne als Entwurf an", async () => {
+  it("legt Seiten einer Testkampagne veröffentlicht, aber nur mit Schlüssel „test“ an", async () => {
     const { calls, deps } = fake((c) => {
       if (c.method === "GET") return { data: [] }
       if (c.path === "/items/landingpages") return { data: { id: 7 } }
       return { data: {} }
     })
     await setupPages({ ...seed("beispiel-gmbh"), environment: "test" }, deps)
-    expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ slug: "beispiel-gmbh", status: "draft" })
+    const posts = calls.filter((c) => c.method === "POST")
+    expect(posts[0].body).toMatchObject({ slug: "beispiel-gmbh", status: "published" })
+    expect(posts.slice(1).map((p) => p.body.purpose)).toEqual(["test"])
+  })
+
+  it("legt für eine Testkampagne nie einen Schlüssel „brief“ nach, auch wenn er fehlt", async () => {
+    const { calls, deps } = fake((c) => {
+      if (c.path.startsWith("/items/landingpages?")) return { data: [{ id: 3 }] }
+      if (c.path.startsWith("/items/landingpages_keys?")) return { data: [] }
+      return { data: {} }
+    })
+    await setupPages({ ...seed("beispiel-gmbh"), environment: "test" }, deps)
+    expect(calls.filter((c) => c.method === "POST").map((p) => p.body.purpose)).toEqual(["test"])
   })
 
   it("legt neue Seite und zwei Schlüssel an, ohne Brief", async () => {
@@ -107,5 +119,12 @@ describe("Directus-Seiten", () => {
     const query = decodeURIComponent(calls[0].path)
     expect(query).toContain("filter[purpose][_eq]=brief")
     expect(query).toContain("filter[active][_eq]=true")
+  })
+
+  it("briefUrls fragt für Testbriefe die Schlüssel „test“ ab", async () => {
+    const { calls, deps } = fake(() => ({ data: [{ access_key: "c".repeat(22), landingpage: { slug: "beispiel-gmbh" } }] }))
+    const urls = await briefUrls(["beispiel-gmbh"], deps, "test")
+    expect(urls.get("beispiel-gmbh")).toBe(`https://www.example.de/fuer/beispiel-gmbh?k=${"c".repeat(22)}`)
+    expect(decodeURIComponent(calls[0].path)).toContain("filter[purpose][_eq]=test")
   })
 })
