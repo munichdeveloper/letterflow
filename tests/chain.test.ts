@@ -82,7 +82,14 @@ describe("chainDeps", () => {
       date: new Date("2026-11-20T10:00:00Z"),
       letter: expect.objectContaining({ place: "Musterstadt", closing: "Mit freundlichen Grüßen" }),
     }))
-    expect(f.modules.briefUrls).toHaveBeenCalledWith(["beispiel-gmbh", "muster-ag"], expect.objectContaining({ token: "test-token", collection: "landingpages" }))
+    expect(f.modules.briefUrls).toHaveBeenCalledWith(["beispiel-gmbh", "muster-ag"], expect.objectContaining({ token: "test-token", collection: "landingpages" }), "brief")
+  })
+
+  it("buildLetters nimmt bei einer Testkampagne den Schlüssel „test“ in den Brief", async () => {
+    const f = fakes()
+    const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
+    await deps.buildLetters({ ...seed, environment: "test" })
+    expect(f.modules.briefUrls).toHaveBeenCalledWith(["beispiel-gmbh", "muster-ag"], expect.anything(), "test")
   })
 
   it("readLetter liefert genau das gespeicherte PDF zum Hash des Leads", async () => {

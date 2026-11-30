@@ -8,7 +8,20 @@ import type { Seed, SeedPage } from "@/lib/acq/pipeline"
 
 export const LANDING_PATH = "/fuer"
 export const LANDING_KEY_PARAM = "k"
-const SEED_PURPOSES = ["brief", "test"] as const
+export type LandingKeyPurpose = "brief" | "test"
+
+/**
+ * Welche Schlüssel eine Seite bekommt und welcher davon in den Brief kommt. Das Feld `purpose` der Schlüssel
+ * kennzeichnet in Directus Test und Echt: Die Website speichert es bei jedem Aufruf mit. Seiten einer
+ * Testkampagne bekommen deshalb nur einen Schlüssel „test“, auch im Brief; so zählt kein Testaufruf als echter.
+ */
+export function seedPurposes(environment: Seed["environment"]): LandingKeyPurpose[] {
+  return environment === "test" ? ["test"] : ["brief", "test"]
+}
+
+export function letterKeyPurpose(environment: Seed["environment"]): LandingKeyPurpose {
+  return environment === "test" ? "test" : "brief"
+}
 
 export type DirectusDeps = {
   url: string
@@ -68,7 +81,10 @@ function pageFields(entry: SeedPage): Omit<SeedPage, "letter"> {
   return fields
 }
 
-/** Seite anlegen oder Texte aktualisieren, fehlende Schlüssel „brief“ und „test“ anlegen. */
+/**
+ * Seite anlegen oder Texte aktualisieren, fehlende Schlüssel anlegen: bei Produktionskampagnen „brief“ und „test“,
+ * bei Testkampagnen nur „test“. Neue Seiten sind veröffentlicht, damit auch ein Testbrief auf eine erreichbare Seite führt.
+ */
 export async function setupPages(seed: Seed, deps: DirectusDeps): Promise<void> {
   assertDeps(deps)
   const pages = deps.collection
@@ -79,7 +95,7 @@ export async function setupPages(seed: Seed, deps: DirectusDeps): Promise<void> 
     const { data: found } = await api(deps, "GET", `/items/${pages}?filter[slug][_eq]=${encodeURIComponent(entry.slug)}&fields=id&limit=1`)
     let pageId: string | number | undefined = found?.[0]?.id
     if (pageId === undefined) {
-      const { data } = await api(deps, "POST", `/items/${pages}`, { ...entry, offer: landingOffer(entry.offer), campaign: seed.campaign, status: seed.environment === "test" ? "draft" : "published" })
+      const { data } = await api(deps, "POST", `/items/${pages}`, { ...entry, offer: landingOffer(entry.offer), campaign: seed.campaign, status: "published" })
       pageId = data.id as string | number
     } else {
       // Texts only (also for test campaigns): status, campaign and keys stay as they are, so printed QR codes keep working.
@@ -87,7 +103,7 @@ export async function setupPages(seed: Seed, deps: DirectusDeps): Promise<void> 
       await api(deps, "PATCH", `/items/${pages}/${pageId}`, { ...texts, offer: landingOffer(entry.offer) })
     }
     const { data: existing } = await api(deps, "GET", `/items/${keys}?filter[landingpage][_eq]=${pageId}&fields=access_key,purpose&limit=50`)
-    for (const purpose of SEED_PURPOSES) {
+    for (const purpose of seedPurposes(seed.environment)) {
       let key = existing?.find((row: any) => row.purpose === purpose)?.access_key
       if (!key) {
         // 16 random bytes, URL-safe: short enough for a small QR code, far too long to guess.
@@ -99,13 +115,13 @@ export async function setupPages(seed: Seed, deps: DirectusDeps): Promise<void> 
   }
 }
 
-/** slug → URL mit dem aktiven „brief“-Schlüssel, nur für die übergebenen Slugs. */
-export async function briefUrls(slugs: string[], deps: DirectusDeps): Promise<Map<string, string>> {
+/** slug → URL mit dem aktiven Schlüssel des Zwecks (Standard „brief“), nur für die übergebenen Slugs. */
+export async function briefUrls(slugs: string[], deps: DirectusDeps, purpose: LandingKeyPurpose = "brief"): Promise<Map<string, string>> {
   assertDeps(deps)
   const wanted = new Set(slugs)
   const urls = new Map<string, string>()
   if (!wanted.size) return urls
-  const params = new URLSearchParams({ "filter[purpose][_eq]": "brief", "filter[active][_eq]": "true", fields: "access_key,landingpage.slug", limit: "-1" })
+  const params = new URLSearchParams({ "filter[purpose][_eq]": purpose, "filter[active][_eq]": "true", fields: "access_key,landingpage.slug", limit: "-1" })
   const { data } = await api(deps, "GET", `/items/${deps.collection}_keys?${params.toString()}`)
   for (const row of data ?? []) {
     const slug = row.landingpage?.slug
