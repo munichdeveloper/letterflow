@@ -7,6 +7,7 @@
  * Keine Freigaben: die gibt nur ein Mensch in der App.
  * Läuft mit der Bedingung react-server (siehe package.json), weil die Servermodule `server-only` importieren.
  */
+import { configEnv } from "../src/lib/config-env"
 import { readFile } from "node:fs/promises"
 import { runCli, type OverviewRow } from "../src/lib/acq/cli"
 import { sqlAcqStore } from "../src/lib/acq/store"
@@ -22,7 +23,7 @@ try {
       return sqlAcqStore(db())
     },
     readFile: (path) => readFile(path, "utf8"),
-    run: (campaign) => runChain(db(), campaign, process.env, (line) => console.log(line)),
+    run: (campaign) => runChain(db(), campaign, configEnv(), (line) => console.log(line)),
     overview: (campaign) => db()<OverviewRow[]>`
       select company, domain, slug, state, state_reason, letter_status
       from acq.lead_overview where campaign = ${campaign} order by updated_at`,

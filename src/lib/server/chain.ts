@@ -1,3 +1,4 @@
+import { configEnv } from "@/lib/config-env"
 import "server-only"
 import { randomUUID } from "node:crypto"
 import type { Sql } from "postgres"
@@ -73,7 +74,7 @@ function defaultModules(sql: Sql, integrations: IntegrationConfig, env: Env): Ch
 export function chainDeps(
   sql: Sql,
   integrations: IntegrationConfig,
-  env: Env = process.env,
+  env: Env = configEnv(),
   options: { log?: (line: string) => void; modules?: Partial<ChainModules> } = {},
 ): ChainDeps {
   const m: ChainModules = { ...defaultModules(sql, integrations, env), ...options.modules }
@@ -170,7 +171,7 @@ export const CHAIN_RUN_TTL_SECONDS = 30 * 60
  * gleichzeitigen Läufen die Abfragen in advance auf keine freie Verbindung mehr warten (Deadlock). Die Markierung
  * braucht nur kurze Einzelabfragen.
  */
-export async function runChain(sql: Sql, campaignKey: string, env: Env = process.env, log?: (line: string) => void) {
+export async function runChain(sql: Sql, campaignKey: string, env: Env = configEnv(), log?: (line: string) => void) {
   const lines: string[] = []
   const write = (line: string) => {
     lines.push(line)

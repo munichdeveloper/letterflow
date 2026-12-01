@@ -12,8 +12,9 @@ import { fileURLToPath } from "node:url"
 import postgres from "postgres"
 import { databaseTlsOptions } from "../src/lib/server/database-tls.ts"
 import { runMigrations } from "../src/lib/migrations/runner.ts"
+import { configValue } from "../src/lib/config-env.ts"
 
-const url = process.env.ACQ_MIGRATION_DATABASE_URL?.trim()
+const url = configValue("ACQ_MIGRATION_DATABASE_URL") // ohne Kennzeichen test:/prod:, siehe src/lib/config-env.ts
 if (!url) {
   console.error("ACQ_MIGRATION_DATABASE_URL fehlt: Migrationen können nicht eingespielt werden, die App startet nicht.")
   process.exit(1)
