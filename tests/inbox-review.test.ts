@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { reviewTab, shortcutAction } from "@/lib/inbox-review"
+import { reviewSideCards, reviewTab, shortcutAction, type ReviewTab } from "@/lib/inbox-review"
+
+const lead = { company: "Beispiel GmbH", state: "checked", approved_revision: null }
 
 describe("Prüfansicht", () => {
   it("wählt den Standard-Reiter nach Zustand", () => {
@@ -11,6 +13,21 @@ describe("Prüfansicht", () => {
     expect(reviewTab("letter_ready", "verlauf")).toBe("verlauf")
     expect(reviewTab("page_ready", "unsinn")).toBe("seite")
     expect(reviewTab("checked", "")).toBe("belege")
+  })
+  it("zeigt im Belege-Reiter keine doppelte Belege-Karte und keine leere Prüfkarte", () => {
+    expect(reviewSideCards("belege", lead)).toEqual(["reason"])
+  })
+  it.each<ReviewTab>(["brief", "seite", "verlauf"])("behält die Belege-Karte im Reiter %s", (tab) => {
+    expect(reviewSideCards(tab, lead)).toEqual(["evidence", "reason"])
+  })
+  it.each(["checked", "page_ready", "failed"])("blendet die Prüfkarte ohne Einträge im Zustand %s aus", (state) => {
+    expect(reviewSideCards("brief", { ...lead, state })).not.toContain("checks")
+  })
+  it("zeigt die Interessenabwägung in der Brief-Stufe auch ohne freigegebene Seitenrevision", () => {
+    expect(reviewSideCards("belege", { ...lead, state: "letter_ready" })).toEqual(["checks", "reason"])
+  })
+  it("zeigt eine freigegebene Seitenrevision auch außerhalb der Brief-Stufe", () => {
+    expect(reviewSideCards("brief", { ...lead, state: "page_ready", approved_revision: 2 })).toEqual(["evidence", "checks", "reason"])
   })
   it("ordnet Tasten Aktionen zu", () => {
     expect(shortcutAction({ key: "f" })).toBe("approve")

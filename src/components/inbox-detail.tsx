@@ -4,7 +4,7 @@ import { letterAddress } from "@/lib/acq/rules"
 import { canReject, canResume, STAGE_FOR_STATE, STAGE_LABELS } from "@/lib/approvals"
 import { STATE_LABELS } from "@/lib/campaigns"
 import { interestBalancingLabel, isInterestBalancingApproved } from "@/lib/interest-balancing"
-import { REVIEW_TABS, reviewTab, TAB_LABELS, type ReviewTab } from "@/lib/inbox-review"
+import { REVIEW_TABS, reviewSideCards, reviewTab, TAB_LABELS, type ReviewTab } from "@/lib/inbox-review"
 import type { getCampaign, leadDetail } from "@/lib/server/queries"
 
 type Campaign = NonNullable<Awaited<ReturnType<typeof getCampaign>>>
@@ -22,6 +22,7 @@ export function InboxDetail({ campaign, detail, tab: requested, tabHref, nextHre
 }) {
   const { lead, evidence, events, proposal } = detail
   const tab = reviewTab(lead.state, requested)
+  const sideCards = reviewSideCards(tab, lead)
   const stage = STAGE_FOR_STATE[lead.state]
   const page = proposal?.content?.page
   const letter = proposal?.content?.letter
@@ -45,7 +46,7 @@ export function InboxDetail({ campaign, detail, tab: requested, tabHref, nextHre
         ))}
         <Link href={`/campaigns/${campaign.key}/leads/${encodeURIComponent(lead.domain)}`} style={{ marginLeft: "auto" }}>Details</Link>
       </nav>
-      <div className="review">
+      <div className={tab === "belege" ? "review review-evidence" : "review"}>
         <div>
           {tab === "brief" && (
             <>
@@ -86,7 +87,13 @@ export function InboxDetail({ campaign, detail, tab: requested, tabHref, nextHre
           )}
           {tab === "belege" && (
             <div className="scroll">
-              <table>
+              <table className="evidence-table">
+                <colgroup>
+                  <col className="evidence-ref" />
+                  <col className="evidence-kind" />
+                  <col />
+                  <col className="evidence-source" />
+                </colgroup>
                 <thead><tr><th>Ref</th><th>Art</th><th>Aussage</th><th>Quelle</th></tr></thead>
                 <tbody>
                   {evidence.map((e) => (
@@ -94,7 +101,7 @@ export function InboxDetail({ campaign, detail, tab: requested, tabHref, nextHre
                       <td><code>{e.ref}</code></td>
                       <td>{e.kind === "fact" ? "Fakt" : "Hypothese"}</td>
                       <td>{e.claim}{e.quote && <div className="muted">„{e.quote}“</div>}</td>
-                      <td><a href={e.source_url} target="_blank" rel="noreferrer noopener">{new URL(e.source_url).pathname || "/"}</a><div className="muted">{time(e.retrieved_at)}</div></td>
+                      <td><a href={e.source_url} title={e.source_url} target="_blank" rel="noreferrer noopener">{new URL(e.source_url).pathname || "/"}</a><time className="muted" dateTime={new Date(e.retrieved_at).toISOString()}>{time(e.retrieved_at)}</time></td>
                     </tr>
                   ))}
                 </tbody>
@@ -120,14 +127,14 @@ export function InboxDetail({ campaign, detail, tab: requested, tabHref, nextHre
           )}
         </div>
         <div className="side">
-          <div className="card">
+          {sideCards.includes("evidence") && <div className="card">
             <h3>Belege</h3>
             {evidence.length === 0 && <p className="muted">Keine Belege.</p>}
             {evidence.map((e) => (
               <p key={e.ref}><span className="ref">{e.ref}</span> {e.claim} <span className="muted">({e.kind === "fact" ? "Fakt" : "Hypothese"})</span></p>
             ))}
-          </div>
-          <div className="card">
+          </div>}
+          {sideCards.includes("checks") && <div className="card">
             <h3>Vor der Freigabe geprüft</h3>
             {stage === "letter" && (
               missingBalancing
@@ -135,13 +142,12 @@ export function InboxDetail({ campaign, detail, tab: requested, tabHref, nextHre
                 : <p className="ok">✓ {interestBalancingLabel(campaign.interest_balancing)}</p>
             )}
             {lead.approved_revision != null && <p className="ok">✓ Seite freigegeben (Revision {lead.approved_revision})</p>}
-            {stage !== "letter" && lead.approved_revision == null && <p className="muted">Noch nichts geprüft.</p>}
-          </div>
-          <div className="card">
+          </div>}
+          {sideCards.includes("reason") && <div className="card">
             <h3>Warum diese Firma</h3>
             <p>{lead.fit_reason ?? "–"}</p>
             {lead.niche && <p className="muted">Nische: {lead.niche}</p>}
-          </div>
+          </div>}
         </div>
       </div>
       <LeadDecision

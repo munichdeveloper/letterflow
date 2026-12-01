@@ -1,4 +1,6 @@
-/** Reiter und Tastenkürzel der Prüfansicht im Posteingang (reine Funktionen). */
+/** Reiter, Seitenkarten und Tastenkürzel der Prüfansicht im Posteingang (reine Funktionen). */
+
+import { STAGE_FOR_STATE } from "@/lib/approvals"
 
 export type ReviewTab = "brief" | "seite" | "belege" | "verlauf"
 export const REVIEW_TABS: ReviewTab[] = ["brief", "seite", "belege", "verlauf"]
@@ -13,6 +15,17 @@ export function isReviewTab(value: string | null | undefined): value is ReviewTa
 /** Gewählter Reiter: gültiger Query-Parameter, sonst der zum Zustand passende Standard. */
 export function reviewTab(state: string, requested?: string | null): ReviewTab {
   return isReviewTab(requested) ? requested : (DEFAULT_TAB[state] ?? "belege")
+}
+
+type ReviewSideCard = "evidence" | "checks" | "reason"
+
+/** Belege nur einmal zeigen und die Prüfkarte nur, wenn sie Einträge enthält. */
+export function reviewSideCards(tab: ReviewTab, lead: { state: string; approved_revision: number | null }): ReviewSideCard[] {
+  const cards: ReviewSideCard[] = []
+  if (tab !== "belege") cards.push("evidence")
+  if (STAGE_FOR_STATE[lead.state] === "letter" || lead.approved_revision != null) cards.push("checks")
+  cards.push("reason")
+  return cards
 }
 
 export type ShortcutAction = "approve" | "reject" | "skip"
