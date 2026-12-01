@@ -1,3 +1,4 @@
+import { configEnv } from "@/lib/config-env"
 import { z } from "zod"
 import { createPingenClient, pingenConfig } from "@/lib/chain/pingen"
 import { jevPrivacyScore, PRIVACY_MAX } from "@/lib/acq/privacy"
@@ -65,7 +66,7 @@ export type TestResult = { ok: boolean; message: string }
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>
 type Env = Record<string, string | undefined>
 
-export function missingSecrets(key: IntegrationKey, env: Env = process.env) {
+export function missingSecrets(key: IntegrationKey, env: Env = configEnv()) {
   return INTEGRATIONS[key].secrets.filter((name) => !env[name]?.trim())
 }
 
@@ -75,7 +76,7 @@ export async function testIntegration<K extends IntegrationKey>(
   config: IntegrationConfig[K],
   options: { env?: Env; fetcher?: Fetcher; avvSignedAt?: string | null } = {},
 ): Promise<TestResult> {
-  const env = options.env ?? process.env
+  const env = options.env ?? configEnv()
   const fetcher = options.fetcher ?? fetch
   const missing = missingSecrets(key, env)
   if (missing.length) return { ok: false, message: `Fehlt in der Umgebung: ${missing.join(", ")}` }

@@ -1,5 +1,7 @@
 "use server"
 
+import { configEnv } from "@/lib/config-env"
+import { instanceAssessment } from "@/lib/server/instance"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
@@ -33,6 +35,9 @@ function message(error: unknown) {
 }
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
+  // Gemischte oder ungekennzeichnete Zugänge: kein Login, auch nicht an der gesperrten Login-Seite vorbei.
+  const instance = await instanceAssessment()
+  if (instance.status === "error") return { error: "Login gesperrt: Konfiguration widersprüchlich. " + instance.problems.join(" ") }
   const name = checkLogin(String(form.get("name") ?? ""), String(form.get("password") ?? ""))
   if (!name) return { error: "Name oder Passwort stimmt nicht." }
   ;(await cookies()).set(SESSION_COOKIE, createSessionToken(name), {
@@ -194,7 +199,7 @@ export async function runCampaignChain(_: ChainState, form: FormData): Promise<C
   const campaign = String(form.get("campaign") ?? "").trim()
   try {
     if (!campaign) throw new Error("Kampagne fehlt.")
-    const { ran, lines } = await runChain(db(), campaign, process.env)
+    const { ran, lines } = await runChain(db(), campaign, configEnv())
     revalidatePath(`/campaigns/${campaign}`)
     if (!ran) return { error: lines.join(" "), lines: [] }
     return { ok: lines.length ? "Lauf beendet." : "Lauf beendet, es gab nichts zu tun.", lines }

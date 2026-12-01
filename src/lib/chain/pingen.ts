@@ -1,3 +1,4 @@
+import { configEnv } from "@/lib/config-env"
 import type { IntegrationConfig } from "@/lib/integrations"
 
 export type PingenEnvironment = "staging" | "production"
@@ -29,7 +30,7 @@ type Env = Record<string, string | undefined>
  * Baut die PingenConfig aus der gespeicherten Einstellung (acq.integrations, Schlüssel `pingen`)
  * und den Secrets aus der Umgebung. Die Meldungen nennen nur Namen, nie Werte.
  */
-export function pingenConfig(integration: IntegrationConfig["pingen"], env: Env = process.env): PingenConfig {
+export function pingenConfig(integration: IntegrationConfig["pingen"], env: Env = configEnv()): PingenConfig {
   if (integration.environment !== "staging") {
     throw new Error("Pingen: Echter Versand ist gesperrt, erlaubt ist nur die Umgebung „staging“.")
   }
