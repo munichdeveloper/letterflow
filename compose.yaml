@@ -1,6 +1,8 @@
 # Produktion auf dem Hostinger-VPS (srv2127002), gleiches Muster wie Business OS: Traefik (traefik-u55z) liest die
 # Labels und holt ein Let's-Encrypt-Zertifikat. Kein Host-Port, damit nichts mit anderen Projekten kollidiert.
-# Konfiguration bleibt auf dem Host in /docker/letterflow/.env (Variablen siehe .env.example), LETTERFLOW_HOST optional.
+# Grundlage bleibt die Host-.env in /docker/letterflow/.env (Variablen siehe .env.example), LETTERFLOW_HOST optional.
+# app und migrate laden danach .sf-deploy.env: Werte aus deploy.secrets haben Vorrang, auch leere Werte.
+# Die Host-.env selbst bleibt unverändert und wird beim Deploy nie überschrieben.
 name: letterflow
 services:
   # Einmaliger Lauf vor jeder App-Version: spielt fehlende Migrationen aus supabase/migrations/ ein (scripts/migrate.ts).
@@ -37,7 +39,11 @@ services:
     logging:
       driver: json-file
       options: { max-size: 10m, max-file: '3' }
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
+      - path: .sf-deploy.env
+        required: false
     mem_limit: 512m
     depends_on:
       migrate:
