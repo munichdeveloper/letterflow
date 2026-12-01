@@ -13,13 +13,15 @@ function Status({ state }: { state: FormState }) {
   return null
 }
 
-export function LoginForm() {
+export function LoginForm({ disabled = false }: { disabled?: boolean }) {
   const [state, action, pending] = useActionState(login, {})
   return (
     <form action={action} className="stack">
-      <label>Name<input name="name" autoComplete="username" required /></label>
-      <label>Passwort<input name="password" type="password" autoComplete="current-password" required /></label>
-      <button disabled={pending}>Anmelden</button>
+      <fieldset disabled={disabled} style={{ display: "contents" }}>
+        <label>Name<input name="name" autoComplete="username" required /></label>
+        <label>Passwort<input name="password" type="password" autoComplete="current-password" required /></label>
+        <button disabled={pending || disabled}>Anmelden</button>
+      </fieldset>
       <Status state={state} />
     </form>
   )

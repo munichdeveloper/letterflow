@@ -19,6 +19,7 @@ COPY --from=build --chown=node:node /app/supabase/migrations ./supabase/migratio
 COPY --from=build --chown=node:node /app/scripts/migrate.ts ./scripts/migrate.ts
 COPY --from=build --chown=node:node /app/src/lib/migrations/runner.ts ./src/lib/migrations/runner.ts
 COPY --from=build --chown=node:node /app/src/lib/server/database-tls.ts ./src/lib/server/database-tls.ts
+COPY --from=build --chown=node:node /app/src/lib/config-env.ts ./src/lib/config-env.ts
 USER node
 EXPOSE 3000
 CMD ["node", "node_modules/next/dist/bin/next", "start"]
