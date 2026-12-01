@@ -195,7 +195,8 @@ Container (`Dockerfile`), z. B. über Coolify. Die App braucht ausgehend: Supaba
 Die Host-`.env` unter `/docker/letterflow/.env` bleibt die Grundlage. Die Compose-Dienste `app` und `migrate` laden
 zuerst `.env`, danach `.sf-deploy.env` (beide mit `required: false`). Der Factory-Deploy schreibt `.sf-deploy.env`
 aus `deploy.secrets` in jedes Release. Dort gesetzte Werte haben für die Dienste Vorrang vor denen der Host-`.env`;
-nicht enthaltene Variablen behalten ihren Wert aus `.env`. Die Host-`.env` selbst bleibt unverändert und wird beim
+nicht enthaltene Variablen behalten ihren Wert aus `.env`. Ausnahme: `ACQ_MIGRATION_DATABASE_URL` setzt `compose.yaml`
+für `app` leer, den DDL-Zugang sieht nur `migrate`. Die Host-`.env` selbst bleibt unverändert und wird beim
 Deploy nie überschrieben.
 
 Bevor ein Secret in `deploy.secrets` eingetragen wird, muss es in der GitHub-Umgebung `production` mit einem

@@ -44,6 +44,9 @@ services:
         required: false
       - path: .sf-deploy.env
         required: false
+    # Der DDL-Zugang aus deploy.secrets ist nur für migrate; environment hat Vorrang vor env_file.
+    environment:
+      ACQ_MIGRATION_DATABASE_URL: ''
     mem_limit: 512m
     depends_on:
       migrate:
