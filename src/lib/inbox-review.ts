@@ -28,6 +28,16 @@ export function reviewSideCards(tab: ReviewTab, lead: { state: string; approved_
   return cards
 }
 
+/** Belegquelle mit Domain und Pfad, ohne Protokoll und führendes www.; ungültige URLs bleiben lesbar. */
+export function formatEvidenceSourceUrl(sourceUrl: string): string {
+  try {
+    const url = new URL(sourceUrl)
+    return `${url.host.replace(/^www\./, "")}${url.pathname}${url.search}${url.hash}`
+  } catch {
+    return sourceUrl
+  }
+}
+
 export type ShortcutAction = "approve" | "reject" | "skip"
 
 export type ShortcutEvent = {

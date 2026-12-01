@@ -112,10 +112,11 @@ button.secondary { background: transparent; color: var(--accent); }
 .inbox .review-evidence { grid-template-columns: minmax(0, 1fr); align-content: start; }
 .inbox .review-evidence .side { display: flex; flex-wrap: wrap; gap: 12px; }
 .inbox .review-evidence .side .card { flex: 1 1 260px; min-width: 0; margin-bottom: 0; }
-.inbox .evidence-table { table-layout: fixed; min-width: 640px; overflow-wrap: anywhere; }
-.inbox .evidence-ref { width: 4rem; }
+.inbox .evidence-table { table-layout: fixed; min-width: 640px; overflow-wrap: normal; }
+.inbox .evidence-ref { width: 9rem; }
+.inbox .evidence-table code { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inbox .evidence-kind { width: 6rem; }
-.inbox .evidence-source { width: 30%; }
+.inbox .evidence-source { width: 14rem; overflow-wrap: anywhere; }
 .inbox .evidence-table time { display: block; white-space: nowrap; }
 .inbox .sheet { background: #fff; color: #1a1d23; width: 420px; max-width: 100%; min-height: 594px; padding: 32px; box-shadow: 0 2px 12px rgba(0, 0, 0, .18); font: 11px/1.5 var(--font-serif); position: relative; box-sizing: border-box; }
 .inbox .sheet .from { font-size: 8px; text-decoration: underline; color: #555; }

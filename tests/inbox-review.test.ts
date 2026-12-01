@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest"
-import { reviewSideCards, reviewTab, shortcutAction, type ReviewTab } from "@/lib/inbox-review"
+import { formatEvidenceSourceUrl, reviewSideCards, reviewTab, shortcutAction, type ReviewTab } from "@/lib/inbox-review"
 
 const lead = { company: "Beispiel GmbH", state: "checked", approved_revision: null }
+
+describe("Belegquelle", () => {
+  it.each([
+    ["https://www.beispiel.de/", "beispiel.de/"],
+    ["https://beispiel.de/leistungen/beratung/", "beispiel.de/leistungen/beratung/"],
+    ["https://www.beispiel.de/suche?thema=beratung&seite=2", "beispiel.de/suche?thema=beratung&seite=2"],
+    ["https://beispiel.de/leistungen/#beratung", "beispiel.de/leistungen/#beratung"],
+  ])("formatiert %s als %s", (sourceUrl, expected) => {
+    expect(formatEvidenceSourceUrl(sourceUrl)).toBe(expected)
+  })
+  it("gibt ungültige URLs unverändert zurück", () => {
+    expect(formatEvidenceSourceUrl("keine gültige URL")).toBe("keine gültige URL")
+  })
+})
 
 describe("Prüfansicht", () => {
   it("wählt den Standard-Reiter nach Zustand", () => {

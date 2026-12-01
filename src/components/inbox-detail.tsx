@@ -4,7 +4,7 @@ import { letterAddress } from "@/lib/acq/rules"
 import { canReject, canResume, STAGE_FOR_STATE, STAGE_LABELS } from "@/lib/approvals"
 import { STATE_LABELS } from "@/lib/campaigns"
 import { interestBalancingLabel, isInterestBalancingApproved } from "@/lib/interest-balancing"
-import { REVIEW_TABS, reviewSideCards, reviewTab, TAB_LABELS, type ReviewTab } from "@/lib/inbox-review"
+import { formatEvidenceSourceUrl, REVIEW_TABS, reviewSideCards, reviewTab, TAB_LABELS, type ReviewTab } from "@/lib/inbox-review"
 import type { getCampaign, leadDetail } from "@/lib/server/queries"
 
 type Campaign = NonNullable<Awaited<ReturnType<typeof getCampaign>>>
@@ -98,10 +98,10 @@ export function InboxDetail({ campaign, detail, tab: requested, tabHref, nextHre
                 <tbody>
                   {evidence.map((e) => (
                     <tr key={e.ref}>
-                      <td><code>{e.ref}</code></td>
+                      <td><code title={e.ref}>{e.ref}</code></td>
                       <td>{e.kind === "fact" ? "Fakt" : "Hypothese"}</td>
                       <td>{e.claim}{e.quote && <div className="muted">„{e.quote}“</div>}</td>
-                      <td><a href={e.source_url} title={e.source_url} target="_blank" rel="noreferrer noopener">{new URL(e.source_url).pathname || "/"}</a><time className="muted" dateTime={new Date(e.retrieved_at).toISOString()}>{time(e.retrieved_at)}</time></td>
+                      <td className="evidence-source"><a href={e.source_url} title={e.source_url} target="_blank" rel="noreferrer noopener">{formatEvidenceSourceUrl(e.source_url)}</a><time className="muted" dateTime={new Date(e.retrieved_at).toISOString()}>{time(e.retrieved_at)}</time></td>
                     </tr>
                   ))}
                 </tbody>
