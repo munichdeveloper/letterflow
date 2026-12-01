@@ -4,6 +4,9 @@ import { z } from "zod"
 
 export const OFFERS = ["dsb", "saas", "managed"] as const
 export const CAMPAIGN_STATUS = ["active", "paused", "closed"] as const
+export const CampaignEnvironmentSchema = z.enum(["test", "production"]).default("test")
+export type CampaignEnvironment = z.infer<typeof CampaignEnvironmentSchema>
+export const CAMPAIGN_ENVIRONMENT_LABELS: Record<CampaignEnvironment, string> = { test: "Test", production: "Echt" }
 
 const line = (max: number) => z.string().trim().min(1).max(max)
 
@@ -26,6 +29,7 @@ export const CampaignInputSchema = z.object({
   segment: line(300),
   letter: LetterSettingsSchema,
   status: z.enum(CAMPAIGN_STATUS).default("active"),
+  environment: CampaignEnvironmentSchema,
 })
 export type CampaignInput = z.infer<typeof CampaignInputSchema>
 
@@ -38,6 +42,7 @@ export function campaignFromForm(form: FormData): CampaignInput {
     offer: text("offer"),
     segment: text("segment"),
     status: text("status") || "active",
+    environment: form.get("environment") ?? undefined,
     letter: {
       sender: text("sender"),
       place: text("place"),

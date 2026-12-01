@@ -1,5 +1,5 @@
 import "server-only"
-import { WAITING_FOR_HUMAN, type CampaignInput } from "@/lib/campaigns"
+import { CampaignEnvironmentSchema, WAITING_FOR_HUMAN, type CampaignEnvironment, type CampaignInput } from "@/lib/campaigns"
 import type { InterestBalancingStatus } from "@/lib/interest-balancing"
 import { assertPingenAllowed, INTEGRATION_KEYS, parseIntegrationConfig, type IntegrationKey, type TestResult } from "@/lib/integrations"
 import type { InboxLead } from "@/lib/inbox"
@@ -11,7 +11,7 @@ export type CampaignSummary = {
   offer: string
   segment: string
   status: string
-  environment: "test" | "production"
+  environment: CampaignEnvironment
   letter: Record<string, unknown>
   counts: Record<string, number>
   /** Neueste Version der Interessenabwägung (Regel 7) oder null. */
@@ -35,8 +35,9 @@ export async function listCampaigns() {
 
 export async function getCampaign(key: string) {
   const sql = db()
-  const [row] = await sql<CampaignSummary[]>`
-    select c.key, c.title, c.offer, c.segment, c.status, c.environment, c.letter, '{}'::jsonb as counts, ${sql.unsafe(LATEST_BALANCING)}
+  const [row] = await sql<(CampaignSummary & { has_letters: boolean })[]>`
+    select c.key, c.title, c.offer, c.segment, c.status, c.environment, c.letter, '{}'::jsonb as counts, ${sql.unsafe(LATEST_BALANCING)},
+           exists(select 1 from acq.letters l where l.campaign = c.key) as has_letters
     from acq.campaigns c where c.key = ${key}`
   return row
 }
@@ -62,15 +63,23 @@ export async function campaignLeads(key: string) {
     from acq.lead_overview where campaign = ${key} order by updated_at desc`
 }
 
-export async function createCampaign(input: CampaignInput) {
+export async function createCampaign(input: Omit<CampaignInput, "environment"> & { environment?: CampaignEnvironment }) {
+  const environment = CampaignEnvironmentSchema.parse(input.environment)
   const sql = db()
   const [row] = await sql<{ key: string }[]>`
     insert into acq.campaigns (key, title, offer, segment, letter, status, environment)
-    values (${input.key}, ${input.title}, ${input.offer}, ${input.segment}, ${sql.json(input.letter)}, ${input.status}, 'test')
+    values (${input.key}, ${input.title}, ${input.offer}, ${input.segment}, ${sql.json(input.letter)}, ${input.status}, ${environment})
     on conflict (key) do nothing
     returning key`
   if (!row) throw new Error(`Eine Kampagne mit dem Schlüssel „${input.key}“ gibt es schon.`)
   return row.key
+}
+
+/** Eigene Umstellung durch einen Menschen; die Datenbank sperrt den Rückweg bei vorhandenen Outbox-Briefen. */
+export async function setCampaignEnvironment(key: string, environment: CampaignEnvironment, actor: string) {
+  const [row] = await db()<{ environment: CampaignEnvironment }[]>`
+    select acq.set_campaign_environment(${key}, ${environment}, ${actor}) as environment`
+  return row.environment
 }
 
 export async function updateCampaign(key: string, input: CampaignInput) {
