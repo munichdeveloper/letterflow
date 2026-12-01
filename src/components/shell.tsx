@@ -24,7 +24,7 @@ export async function Shell({ user, active, children }: { user: string; active: 
   const waiting = await countWaiting()
   return (
     <>
-      <header className="top">
+      <header className={active === "inbox" ? "top top-inbox" : "top"}>
         <Link href="/" className="brand"><i>✉</i>letterflow</Link>
         <nav>
           {TABS.map((t) => (
@@ -39,7 +39,7 @@ export async function Shell({ user, active, children }: { user: string; active: 
           </form>
         </div>
       </header>
-      <main>{children}</main>
+      <main className={active === "inbox" ? "inbox-main" : undefined}>{children}</main>
     </>
   )
 }
