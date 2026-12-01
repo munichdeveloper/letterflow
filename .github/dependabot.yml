@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # Meldet neue Versionen und Sicherheitsupdates der per Commit-SHA gepinnten Actions.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
