@@ -199,13 +199,25 @@ Releases, die App hängt per `depends_on: service_completed_successfully` an ihm
   (erst erweitern, später aufräumen).
 - Eine schon eingespielte Datei nicht mehr ändern, sondern eine neue anlegen; Änderungen meldet der Lauf als Warnung.
 - Zugang: `ACQ_MIGRATION_DATABASE_URL` (Rolle mit DDL-Rechten auf `acq`, Supabase Session Pooler, Port 5432) als
-  Secret der GitHub-Umgebung `production`, über `deploy.secrets` in `.sf-deploy.env` des Releases. Nur `migrate` nutzt
-  ihn, die App bleibt bei `bos_automation`. Fehlt er, startet die neue Version nicht.
+  Secret der GitHub-Umgebung `production`, über `deploy.secrets` in `.sf-deploy.env` des Releases. Beide Dienste laden
+  die Umgebungsdateien wie unter „Betrieb“ beschrieben. `migrate` verwendet diesen Zugang für Migrationen; die App
+  nutzt weiterhin `ACQ_DATABASE_URL` mit `bos_automation`. Fehlt der Migrationszugang, startet die neue Version nicht.
 - `tests/migrate-db.test.ts` prüft den Runner gegen das Testgerüst des Kerns (in der CI Pflicht).
 
 ## Betrieb
 
 Container (`Dockerfile`), z. B. über Coolify. Die App braucht ausgehend: Supabase, Directus, Pingen, api.typesafe.ai.
+
+Die Host-`.env` unter `/docker/letterflow/.env` bleibt die Grundlage. Die Compose-Dienste `app` und `migrate` laden
+zuerst `.env`, danach `.sf-deploy.env` (beide mit `required: false`). Der Factory-Deploy schreibt `.sf-deploy.env`
+aus `deploy.secrets` in jedes Release. Dort gesetzte Werte haben für die Dienste Vorrang vor denen der Host-`.env`;
+nicht enthaltene Variablen behalten ihren Wert aus `.env`. Ausnahme: `ACQ_MIGRATION_DATABASE_URL` setzt `compose.yaml`
+für `app` leer, den DDL-Zugang sieht nur `migrate`. Die Host-`.env` selbst bleibt unverändert und wird beim
+Deploy nie überschrieben.
+
+Bevor ein Secret in `deploy.secrets` eingetragen wird, muss es in der GitHub-Umgebung `production` mit einem
+nicht leeren Wert gesetzt sein. Ein leerer Wert in `.sf-deploy.env` überschreibt sonst den wirksamen Wert aus
+`.env` mit leer; es gibt dann keinen Rückfall auf den Host-Wert.
 
 **Testumgebung (Coolify):** Dieselbe App aus `main` (Dockerfile-Build), alle Zugänge mit `test:` gekennzeichnet, eigenen
 Nutzern, eigenem Session-Secret und eigener Pingen-Instanz; Directus und TypeSafe teilt sie mit Produktion. Sie hat ein eigenes Postgres statt der Business-OS-Datenbank:
