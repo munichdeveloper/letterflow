@@ -15,6 +15,7 @@ import { campaignFromForm } from "@/lib/campaigns"
 import { INTEGRATION_KEYS, parseIntegrationConfig, testIntegration, type IntegrationKey } from "@/lib/integrations"
 import { interestBalancingFromForm } from "@/lib/interest-balancing"
 import { runChain } from "@/lib/server/chain"
+import { submitTestLetters } from "@/lib/server/submit-letters"
 import { db } from "@/lib/server/db"
 import { approveInterestBalancing, saveInterestBalancing } from "@/lib/server/interest-balancings"
 import { createCampaign, getIntegration, leadDetail, recordIntegrationTest, saveIntegration, updateCampaign } from "@/lib/server/queries"
@@ -203,6 +204,30 @@ export async function runCampaignChain(_: ChainState, form: FormData): Promise<C
     revalidatePath(`/campaigns/${campaign}`)
     if (!ran) return { error: lines.join(" "), lines: [] }
     return { ok: lines.length ? "Lauf beendet." : "Lauf beendet, es gab nichts zu tun.", lines }
+  } catch (error) {
+    return { error: message(error) }
+  }
+}
+
+/**
+ * Testbriefe einer Kampagne bei Pingen Staging abschicken. Nur ein angemeldeter Mensch; die Kette schickt nie selbst ab.
+ * Ein Fehler bei einem Brief hält die übrigen nicht auf, die Antwort nennt das Ergebnis je Brief.
+ */
+export async function submitCampaignTestLetters(_: ChainState, form: FormData): Promise<ChainState> {
+  const user = await requireUser()
+  const campaign = String(form.get("campaign") ?? "").trim()
+  try {
+    if (!campaign) throw new Error("Kampagne fehlt.")
+    const actor = actorFor(user.name)
+    const results = await submitTestLetters(db(), campaign, actor, configEnv())
+    revalidatePath(`/campaigns/${campaign}`)
+    if (!results.length) return { ok: "Keine Testbriefe zum Abschicken.", lines: [] }
+    const lines = results.map((r) => r.action === "submitted"
+      ? `✓ ${r.company} (${r.slug}): an Pingen Staging abgeschickt${r.providerStatus ? ` (${r.providerStatus})` : ""}`
+      : `✗ ${r.company} (${r.slug}): ${r.error}`)
+    lines.push(`Ausgelöst von ${actor}.`)
+    const failed = results.filter((r) => r.action === "failed").length
+    return failed ? { error: `${failed} von ${results.length} Briefen nicht abgeschickt.`, lines } : { ok: `${results.length} Testbrief(e) abgeschickt. Der nächste Lauf der Kette gleicht den Versandstatus ab.`, lines }
   } catch (error) {
     return { error: message(error) }
   }
