@@ -2,7 +2,7 @@
 
 import { useActionState } from "react"
 import {
-  approveInterestBalancingVersion, login, runCampaignChain, runIntegrationTest, saveCampaign, saveIntegrationSettings, uploadInterestBalancing, type FormState,
+  approveInterestBalancingVersion, login, runCampaignChain, submitCampaignTestLetters, runIntegrationTest, saveCampaign, saveIntegrationSettings, uploadInterestBalancing, type FormState,
 } from "@/app/actions"
 import { OFFERS, type CampaignInput } from "@/lib/campaigns"
 import { INTEREST_BALANCING_ACCEPT } from "@/lib/interest-balancing"
@@ -131,6 +131,19 @@ export function ChainButton({ campaign }: { campaign: string }) {
     <form action={action} className="stack">
       <input type="hidden" name="campaign" value={campaign} />
       <div className="row"><button disabled={pending}>{pending ? "Kette läuft …" : "Kette anstoßen"}</button></div>
+      <Status state={state} />
+      {state.lines && state.lines.length > 0 && <pre className="scroll">{state.lines.join("\n")}</pre>}
+    </form>
+  )
+}
+
+/** Testbriefe, die bei Pingen Staging als Entwurf liegen, abschicken. Nur Staging, nur auf Knopfdruck eines Menschen. */
+export function SubmitTestLettersButton({ campaign, count }: { campaign: string; count: number }) {
+  const [state, action, pending] = useActionState(submitCampaignTestLetters, {})
+  return (
+    <form action={action} className="stack">
+      <input type="hidden" name="campaign" value={campaign} />
+      <div className="row"><button disabled={pending}>{pending ? "Schicke ab …" : `Abschicken (Pingen Staging, ${count})`}</button></div>
       <Status state={state} />
       {state.lines && state.lines.length > 0 && <pre className="scroll">{state.lines.join("\n")}</pre>}
     </form>

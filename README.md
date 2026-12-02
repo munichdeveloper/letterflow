@@ -42,6 +42,12 @@ Seiten in Directus (`setupPages`), Brief-PDF mit QR-Code zur Brief-URL (`briefUr
 gespeichert in `acq.letter_pdfs`), Jev-Prüfung und Upload in die Outbox bzw. zu Pingen. Pingen läuft nur auf
 Staging (Umgebung `sandbox` der Outbox); ein Upload nach `production` ist in keinem Code-Pfad vorgesehen.
 
+Pingen bekommt jeden Brief als Entwurf (`auto_send: false`), die Outbox-Zeile steht dann auf `created`, der Lead auf
+`queued`. Abgeschickt wird nur in der App: Unter **Testbriefe abschicken (Pingen Staging)** auf der Kampagnenseite schickt
+ein angemeldeter Mensch die Entwürfe an den (simulierten) Versand von Pingen Staging (`submitted`). Die Kette, das
+MCP-Endpoint und die Befehlszeile schicken nie selbst ab. Der nächste Lauf der Kette gleicht abgeschickte Briefe ab und
+setzt Brief und Lead auf `sent`, sobald Pingen das meldet.
+
 In der App startet **Kette anstoßen** auf der Kampagnenseite einen Lauf und zeigt danach seine Log-Zeilen.
 Pro Kampagne läuft höchstens ein Lauf gleichzeitig (Lauf-Markierung in `acq.chain_runs`, ohne offene Transaktion). Dasselbe auf der Befehlszeile:
 
