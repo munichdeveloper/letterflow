@@ -63,6 +63,17 @@ export async function campaignLeads(key: string) {
     from acq.lead_overview where campaign = ${key} order by updated_at desc`
 }
 
+export type DraftLetterRow = { id: string; landing_slug: string; company: string; status: string; provider_status: string | null; last_error: string | null }
+
+/** Outbox-Briefe der Kampagne, die bei Pingen Staging als Entwurf liegen und abgeschickt werden können. */
+export async function draftTestLetters(key: string) {
+  return db()<DraftLetterRow[]>`
+    select id, landing_slug, company, status, provider_status, last_error
+    from acq.letters
+    where campaign = ${key} and environment = 'sandbox' and status = 'created' and provider_letter_id is not null
+    order by landing_slug`
+}
+
 export async function createCampaign(input: Omit<CampaignInput, "environment"> & { environment?: CampaignEnvironment }) {
   const environment = CampaignEnvironmentSchema.parse(input.environment)
   const sql = db()

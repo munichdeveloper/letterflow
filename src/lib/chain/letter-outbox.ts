@@ -83,9 +83,32 @@ export async function submitSandboxLetter({ store, pingen, letter }: { store: Ou
   return store.record(letter.id, "submitted", { providerStatus: sent.status })
 }
 
-/** Reads the provider status; a letter Pingen reports as sent becomes `sent`. */
+export type SubmitResult = { slug: string; company: string; action: "submitted" | "failed"; providerStatus?: string; error?: string }
+
+/**
+ * Schickt alle Sandbox-Briefe einer Kampagne ab, die bei Pingen (Staging) als Entwurf liegen (`created`).
+ * Ein Fehler bei einem Brief hält die übrigen nicht auf; der Brief bleibt `created`, der Fehler steht in last_error
+ * (acq.record_letter protokolliert `failed` nach `created` nur, ohne den Status zu ändern).
+ */
+export async function submitCampaignLetters({ store, pingen, campaign }: { store: OutboxStore; pingen: () => PingenClient; campaign: string }): Promise<SubmitResult[]> {
+  const letters = (await store.list(campaign, "sandbox")).filter((l) => l.environment === "sandbox" && l.status === "created" && l.provider_letter_id)
+  const results: SubmitResult[] = []
+  for (const letter of letters) {
+    try {
+      const row = await submitSandboxLetter({ store, pingen: pingen(), letter })
+      results.push({ slug: letter.landing_slug, company: letter.company, action: "submitted", providerStatus: row.provider_status ?? undefined })
+    } catch (error) {
+      const message = (error instanceof Error ? error.message : String(error)).slice(0, 300)
+      await store.record(letter.id, "failed", { error: message }).catch(() => undefined)
+      results.push({ slug: letter.landing_slug, company: letter.company, action: "failed", error: message })
+    }
+  }
+  return results
+}
+
+/** Reads the provider status; a letter Pingen reports as sent becomes `sent`. Drafts (`created`) are left alone. */
 export async function syncLetter({ store, pingen, letter }: { store: OutboxStore; pingen: PingenClient; letter: LetterRow }) {
-  if (!letter.provider_letter_id || ["created", "submitted"].includes(letter.status)) return letter
+  if (!letter.provider_letter_id || letter.status === "created") return letter
   const current = await pingen.getLetter(letter.provider_letter_id)
   const status: LetterStatus = current.status === "sent" ? "sent" : letter.status
   return store.record(letter.id, status, { providerStatus: current.status, priceValue: current.priceValue, priceCurrency: current.priceCurrency })

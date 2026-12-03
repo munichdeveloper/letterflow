@@ -3,13 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const queries = vi.hoisted(() => ({
-  listCampaigns: vi.fn(), getCampaign: vi.fn(), campaignLeads: vi.fn(), getPingenEnvironment: vi.fn(), countWaitingLeads: vi.fn(),
+  listCampaigns: vi.fn(), getCampaign: vi.fn(), campaignLeads: vi.fn(), getPingenEnvironment: vi.fn(), countWaitingLeads: vi.fn(), draftTestLetters: vi.fn(async () => []),
 }))
 vi.mock("@/lib/server/queries", () => queries)
 vi.mock("@/lib/server/session", () => ({ requireUser: async () => ({ name: "erika" }) }))
 vi.mock("@/app/actions", () => ({
   approveInterestBalancingVersion: vi.fn(), changeCampaignEnvironment: vi.fn(), login: vi.fn(), logout: vi.fn(),
-  runCampaignChain: vi.fn(), runIntegrationTest: vi.fn(), saveCampaign: vi.fn(), saveIntegrationSettings: vi.fn(), uploadInterestBalancing: vi.fn(),
+  runCampaignChain: vi.fn(), runIntegrationTest: vi.fn(), saveCampaign: vi.fn(), saveIntegrationSettings: vi.fn(), uploadInterestBalancing: vi.fn(), submitCampaignTestLetters: vi.fn(),
 }))
 
 import CampaignsPage from "@/app/campaigns/page"
@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   queries.listCampaigns.mockResolvedValue([campaign])
   queries.getCampaign.mockResolvedValue(campaign)
+  queries.draftTestLetters.mockResolvedValue([])
   queries.campaignLeads.mockResolvedValue([])
   queries.getPingenEnvironment.mockResolvedValue("staging")
   queries.countWaitingLeads.mockResolvedValue(0)

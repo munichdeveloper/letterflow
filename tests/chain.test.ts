@@ -51,6 +51,7 @@ function fakes(options: { urls?: string[] } = {}) {
   const modules: Partial<ChainModules> = {
     now: () => new Date("2026-11-20T10:00:00Z"),
     leadBySlug: async (campaign, slug) => (campaign === seed.campaign ? leads.get(slug) : undefined),
+    setupPages: vi.fn(async () => {}),
     briefUrls: vi.fn(async (slugs: string[]) =>
       new Map(slugs.filter((s) => (options.urls ?? slugs).includes(s)).map((s) => [s, `https://www.example.de/fuer/${s}?k=abcdefghijklmnop`]))),
     buildLetterPdf: vi.fn(async ({ page, url, date }: LetterPdfInput) => new TextEncoder().encode(`%PDF ${page.slug} ${url} ${date?.toISOString()} #${++built}`)),
@@ -90,6 +91,24 @@ describe("chainDeps", () => {
     const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
     await deps.buildLetters({ ...seed, environment: "test" })
     expect(f.modules.briefUrls).toHaveBeenCalledWith(["beispiel-gmbh", "muster-ag"], expect.anything(), "test")
+  })
+
+  it("buildLetters legt bei Echtkampagnen fehlende Schlüssel „brief“ an, bevor die URLs gelesen werden", async () => {
+    // Nach der Umstellung Test → Echt haben Seiten aus der Testphase nur den Schlüssel „test“.
+    const f = fakes()
+    const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
+    await deps.buildLetters(seed)
+    expect(f.modules.setupPages).toHaveBeenCalledWith(seed, expect.objectContaining({ collection: "landingpages" }))
+    const setupOrder = (f.modules.setupPages as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]
+    const urlsOrder = (f.modules.briefUrls as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]
+    expect(setupOrder).toBeLessThan(urlsOrder)
+  })
+
+  it("buildLetters ruft bei Testkampagnen setupPages nicht auf", async () => {
+    const f = fakes()
+    const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
+    await deps.buildLetters({ ...seed, environment: "test" })
+    expect(f.modules.setupPages).not.toHaveBeenCalled()
   })
 
   it("readLetter liefert genau das gespeicherte PDF zum Hash des Leads", async () => {

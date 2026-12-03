@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { createPingenClient, PingenError, pingenConfig, type PingenConfig } from "@/lib/chain/pingen"
-import { sha256, submitSandboxLetter, syncLetter, uploadLetter, type LetterRow, type LetterStatus, type OutboxStore, type RecordFields } from "@/lib/chain/letter-outbox"
+import { sha256, submitCampaignLetters, submitSandboxLetter, syncLetter, uploadLetter, type LetterRow, type LetterStatus, type OutboxStore, type RecordFields } from "@/lib/chain/letter-outbox"
 
 const ORG = "00000000-0000-4000-8000-000000000001"
 const config: PingenConfig = { environment: "staging", clientId: "test-id", clientSecret: "test-secret", organisationId: ORG }
@@ -161,6 +161,19 @@ describe("syncLetter", () => {
     expect((await sync("processing", "unclear"))[0]).toMatchObject({ status: "unclear", fields: { providerStatus: "processing" } })
   })
 
+  it("gleicht abgeschickte Briefe ab: sent nur, wenn Pingen sent meldet", async () => {
+    expect((await sync("sent", "submitted"))[0].status).toBe("sent")
+    expect((await sync("submitted", "submitted"))[0]).toMatchObject({ status: "submitted", fields: { providerStatus: "submitted" } })
+  })
+
+  it("lässt Entwürfe (created) unberührt", async () => {
+    const { store, records } = fakeStore({ claimed: false, letter: letterRow() })
+    const f = fakeFetch(pingenHandler())
+    await syncLetter({ store, pingen: createPingenClient(config, f.impl), letter: letterRow({ status: "created", provider_letter_id: "letter-1" }) })
+    expect(records).toHaveLength(0)
+    expect(f.calls).toHaveLength(0)
+  })
+
   it("lässt Briefe ohne Pingen-ID unberührt", async () => {
     const { store, records } = fakeStore({ claimed: false, letter: letterRow() })
     const f = fakeFetch(pingenHandler())
@@ -181,6 +194,48 @@ describe("submitSandboxLetter", () => {
     await submitSandboxLetter({ store, pingen, letter: letterRow({ status: "created", provider_letter_id: "letter-1" }) })
     expect(records).toEqual([{ id: "row-1", status: "submitted", fields: { providerStatus: "submitted" } }])
     expect(f.calls.some((c) => c.method === "PATCH" && c.url.endsWith("/letter-1/send"))).toBe(true)
+  })
+})
+
+describe("submitCampaignLetters", () => {
+  const letters = [
+    letterRow({ id: "a", landing_slug: "beispiel-a", company: "Beispiel GmbH", status: "created", provider_letter_id: "letter-a" }),
+    letterRow({ id: "b", landing_slug: "beispiel-b", company: "Muster AG", status: "created", provider_letter_id: "letter-b" }),
+    letterRow({ id: "c", landing_slug: "beispiel-c", status: "submitted", provider_letter_id: "letter-c" }),
+    letterRow({ id: "d", landing_slug: "beispiel-d", status: "created", environment: "production", provider_letter_id: "letter-d" }),
+    letterRow({ id: "e", landing_slug: "beispiel-e", status: "created" }),
+  ]
+  const store = () => {
+    const records: { id: string; status: LetterStatus; fields?: RecordFields }[] = []
+    const s: OutboxStore = {
+      async claim() { throw new Error("nicht erwartet") },
+      async record(id, status, fields) { records.push({ id, status, fields }); return letterRow({ id, status, provider_status: fields?.providerStatus ?? null }) },
+      async list() { return letters },
+    }
+    return { s, records }
+  }
+
+  it("schickt nur Sandbox-Entwürfe mit Pingen-ID ab und macht nach einem Fehler weiter", async () => {
+    const { s, records } = store()
+    const f = fakeFetch((c) => {
+      if (c.url.endsWith("/auth/access-tokens")) return json({ access_token: "tok", expires_in: 3600 })
+      if (c.url.endsWith("/letter-a/send")) return json({ errors: [{ title: "not valid yet" }] }, 422)
+      return json({ data: { id: "letter-b", attributes: { status: "submitted" } } })
+    })
+    const pingen = createPingenClient(config, f.impl)
+    const results = await submitCampaignLetters({ store: s, pingen: () => pingen, campaign: "kampagne" })
+    expect(results.map((r) => [r.slug, r.action])).toEqual([["beispiel-a", "failed"], ["beispiel-b", "submitted"]])
+    expect(results[0].error).toBeTruthy()
+    expect(records.map((r) => [r.id, r.status])).toEqual([["a", "failed"], ["b", "submitted"]])
+    const sends = f.calls.filter((c) => c.method === "PATCH").map((c) => new URL(c.url).pathname.split("/").at(-2))
+    expect(sends).toEqual(["letter-a", "letter-b"])
+  })
+
+  it("baut keinen Pingen-Client, wenn nichts abzuschicken ist", async () => {
+    const s: OutboxStore = { async claim() { throw new Error() }, async record() { throw new Error() }, async list() { return [letters[2]] } }
+    let built = 0
+    expect(await submitCampaignLetters({ store: s, pingen: () => { built++; throw new Error("nicht erwartet") }, campaign: "kampagne" })).toEqual([])
+    expect(built).toBe(0)
   })
 })
 

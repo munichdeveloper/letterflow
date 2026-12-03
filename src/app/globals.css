@@ -109,15 +109,27 @@ button.secondary { background: transparent; color: var(--accent); }
 .inbox .tabs a.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
 .inbox .review { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; background: var(--soft); padding: 20px 24px; align-items: start; }
 .inbox .review > * { min-width: 0; }
-.inbox .review-evidence { grid-template-columns: minmax(0, 1fr); align-content: start; }
+.inbox .review-evidence { grid-template-columns: minmax(0, 1fr); align-content: start; row-gap: 12px; }
 .inbox .review-evidence .side { display: flex; flex-wrap: wrap; gap: 12px; }
-.inbox .review-evidence .side .card { flex: 1 1 260px; min-width: 0; margin-bottom: 0; }
+.inbox .review-evidence .side .card { flex: 1 1 260px; min-width: 0; margin-bottom: 0; padding: 12px 16px; }
+.inbox .review-evidence .side .card p { margin: 0; }
+.inbox .review-evidence .side .card p + p { margin-top: 6px; }
 .inbox .evidence-table { table-layout: fixed; min-width: 640px; overflow-wrap: normal; }
 .inbox .evidence-ref { width: 9rem; }
 .inbox .evidence-table code { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inbox .evidence-kind { width: 6rem; }
-.inbox .evidence-source { width: 14rem; overflow-wrap: anywhere; }
+/* Quelle wächst mit der Tabelle (reine Prozentangabe: clamp()/calc() mit % ignoriert Chrome bei Tabellenspalten), die
+   Aussage behält immer den größten Anteil. Untergrenze über min-width der Tabelle (32 % von 640px), Obergrenze unten. */
+.inbox .evidence-source { width: 32%; }
+.inbox .evidence-source a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inbox .evidence-table time { display: block; white-space: nowrap; }
+/* Breite Fenster: „Warum diese Firma“ neben der Tabelle wie bei den anderen Reitern, statt einer überlangen Zeile darunter. */
+@media (min-width: 1600px) {
+  .inbox .review-evidence { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+@media (min-width: 2240px) {
+  .inbox .evidence-source { width: 30rem; }
+}
 .inbox .sheet { background: #fff; color: #1a1d23; width: 420px; max-width: 100%; min-height: 594px; padding: 32px; box-shadow: 0 2px 12px rgba(0, 0, 0, .18); font: 11px/1.5 var(--font-serif); position: relative; box-sizing: border-box; }
 .inbox .sheet .from { font-size: 8px; text-decoration: underline; color: #555; }
 .inbox .sheet .place { text-align: right; }

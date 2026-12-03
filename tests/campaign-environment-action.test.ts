@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ sql: vi.fn(), requireUser: vi.fn(), revalidate
 vi.mock("server-only", () => ({}))
 vi.mock("@/lib/server/db", () => ({ db: () => Object.assign(mocks.sql, { json: (value: unknown) => value, unsafe: (value: string) => value }) }))
 vi.mock("@/lib/server/session", () => ({ requireUser: mocks.requireUser }))
-vi.mock("@/lib/server/chain", () => ({ runChain: vi.fn() }))
+vi.mock("@/lib/server/chain", () => ({ runChain: vi.fn(), loadIntegrations: vi.fn() }))
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }))
 vi.mock("next/navigation", () => ({ redirect: (path: string) => { throw new Error(`redirect:${path}`) } }))
 vi.mock("next/headers", () => ({ cookies: vi.fn() }))
@@ -77,6 +77,12 @@ describe("Kampagnenumgebung ausdrücklich umstellen (Beispiel GmbH)", () => {
   it("meldet die Outbox-Sperre 55000 verständlich, auch bei zwischenzeitlich angelegten Briefen", async () => {
     mocks.sql.mockRejectedValue(Object.assign(new Error("outbox guard"), { code: "55000" }))
     expect(await changeCampaignEnvironment({}, form("test"))).toEqual({ error: "Diese Kampagne hat bereits Briefe in der Outbox und kann nicht auf Test zurückgestellt werden." })
+    expect(mocks.revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it("meldet die Sperre 55006 bei Briefen mit Test-Schlüssel verständlich", async () => {
+    mocks.sql.mockRejectedValue(Object.assign(new Error("built letters guard"), { code: "55006" }))
+    expect(await changeCampaignEnvironment({}, form())).toHaveProperty("error", expect.stringContaining("Test-Schlüssel"))
     expect(mocks.revalidatePath).not.toHaveBeenCalled()
   })
 
