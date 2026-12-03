@@ -5,6 +5,7 @@ import { canReject, canResume, STAGE_FOR_STATE, STAGE_LABELS } from "@/lib/appro
 import { STATE_LABELS } from "@/lib/campaigns"
 import { interestBalancingLabel, isInterestBalancingApproved } from "@/lib/interest-balancing"
 import { formatEvidenceSourceUrl, REVIEW_TABS, reviewSideCards, reviewTab, TAB_LABELS, type ReviewTab } from "@/lib/inbox-review"
+import { letterBodyBlocks } from "@/lib/letter-body"
 import type { getCampaign, leadDetail } from "@/lib/server/queries"
 
 type Campaign = NonNullable<Awaited<ReturnType<typeof getCampaign>>>
@@ -60,7 +61,11 @@ export function InboxDetail({ campaign, detail, tab: requested, tabHref, nextHre
                   <p className="place">{String(settings.place ?? "")}</p>
                   <p><strong>{letter.subject}</strong></p>
                   <p>{String(settings.salutation ?? "Sehr geehrte Damen und Herren,")}</p>
-                  {letter.body?.map((b: string, i: number) => <p key={i} style={{ whiteSpace: "pre-line" }}>{b}</p>)}
+                  {letterBodyBlocks(letter.body ?? []).map((block, i) => block.type === "list" ? (
+                    <ul key={i} className="letter-list">
+                      {block.items.map((item, j) => <li key={j} style={{ whiteSpace: "pre-line" }}>{item}</li>)}
+                    </ul>
+                  ) : <p key={i} style={{ whiteSpace: "pre-line" }}>{block.text}</p>)}
                   <p>{String(settings.closing ?? "Mit freundlichen Grüßen")}</p>
                   {Array.isArray(settings.signature) && <p style={{ whiteSpace: "pre-line" }}>{settings.signature.join("\n")}</p>}
                   <div className="qr">QR</div>

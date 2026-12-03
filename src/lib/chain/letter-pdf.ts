@@ -2,6 +2,7 @@ import PDFDocument from "pdfkit"
 import { toBuffer } from "qrcode"
 import type { SeedPage } from "@/lib/acq/pipeline"
 import type { LetterSettings } from "@/lib/campaigns"
+import { letterBodyBlocks } from "@/lib/letter-body"
 
 /**
  * Brief-PDF je Lead, DIN 5008 Form B für Pingen. Das Ergebnis wird unverändert gespeichert
@@ -50,13 +51,16 @@ function drawLetter(doc: Doc, { letter: campaign, page, qr, date }: Job, fontSiz
   doc.font("Helvetica-Bold").text(page.letter.subject, LEFT, SUBJECT_Y, { width: TEXT_WIDTH, lineGap })
   doc.font("Helvetica").moveDown(1.1).text(campaign.salutation, { width: TEXT_WIDTH, lineGap })
   doc.y += gap
-  for (const paragraph of page.letter.body) {
-    if (paragraph.startsWith("- ")) {
-      const y = doc.y
-      doc.text("•", LEFT + mm(1.5), y, { lineBreak: false })
-      doc.text(paragraph.slice(2), LEFT + mm(6), y, { width: TEXT_WIDTH - mm(6), lineGap })
+  for (const block of letterBodyBlocks(page.letter.body)) {
+    if (block.type === "list") {
+      for (const [i, item] of block.items.entries()) {
+        if (i > 0) doc.y += gap / 2
+        const y = doc.y
+        doc.text("•", LEFT + mm(1.5), y, { lineBreak: false })
+        doc.text(item, LEFT + mm(6), y, { width: TEXT_WIDTH - mm(6), lineGap })
+      }
     } else {
-      doc.text(paragraph, LEFT, doc.y, { width: TEXT_WIDTH, lineGap })
+      doc.text(block.text, LEFT, doc.y, { width: TEXT_WIDTH, lineGap })
     }
     doc.y += gap
   }
