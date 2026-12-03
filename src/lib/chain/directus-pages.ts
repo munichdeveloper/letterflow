@@ -31,6 +31,13 @@ export type DirectusDeps = {
   fetch: (url: string, init?: RequestInit) => Promise<Response>
 }
 
+export class LandingSlugConflictError extends Error {
+  constructor(slug: string, campaign: string | null | undefined) {
+    super(`Slug „${slug}“ gehört schon zur Kampagne „${campaign ?? "ohne Kampagnenschlüssel"}“. Bitte mit import-proposals einen neuen Vorschlag mit einem anderen Slug einlesen.`)
+    this.name = "LandingSlugConflictError"
+  }
+}
+
 export function landingOffer(value: unknown): "saas" | "managed" | "dsb" {
   return value === "managed" || value === "dsb" ? value : "saas"
 }
@@ -92,13 +99,17 @@ export async function setupPages(seed: Seed, deps: DirectusDeps): Promise<void> 
   for (const raw of seed.pages) {
     const entry = pageFields(raw)
     if (!isValidLandingSlug(entry.slug)) throw new Error(`Ungültiger Slug: ${entry.slug}`)
-    const { data: found } = await api(deps, "GET", `/items/${pages}?filter[slug][_eq]=${encodeURIComponent(entry.slug)}&fields=id&limit=1`)
+    const { data: found } = await api(deps, "GET", `/items/${pages}?filter[slug][_eq]=${encodeURIComponent(entry.slug)}&fields=id,campaign&limit=1`)
+    const existingPage = found?.[0]
+    if (existingPage && existingPage.campaign !== seed.campaign) {
+      throw new LandingSlugConflictError(entry.slug, existingPage.campaign)
+    }
     let pageId: string | number | undefined = found?.[0]?.id
     if (pageId === undefined) {
       const { data } = await api(deps, "POST", `/items/${pages}`, { ...entry, offer: landingOffer(entry.offer), campaign: seed.campaign, status: "published" })
       pageId = data.id as string | number
     } else {
-      // Texts only (also for test campaigns): status, campaign and keys stay as they are, so printed QR codes keep working.
+      // Own campaign only: status, campaign and keys stay as they are, so printed QR codes keep working.
       const { slug: _slug, ...texts } = entry
       await api(deps, "PATCH", `/items/${pages}/${pageId}`, { ...texts, offer: landingOffer(entry.offer) })
     }

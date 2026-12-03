@@ -63,6 +63,12 @@ npm run acq -- status <kampagne>          # Zustand aller Leads (acq.lead_overvi
 
 Freigaben gibt es auf der Befehlszeile bewusst nicht: Die gibt nur ein Mensch in der App.
 
+Ein Slug in Directus gehört zu genau einer Kampagne. Gehört eine vorhandene Seite zu einer anderen Kampagne,
+bleiben ihre Texte und Schlüssel unverändert; nur der betroffene Lead wird mit Slug und fremdem Kampagnenschlüssel
+als `failed` markiert. Die übrigen Leads laufen weiter. Für diesen Lead einen neuen Vorschlag mit anderem Slug
+(etwa `beispiel-test` statt `beispiel`) über `import-proposals` einlesen und die Kette erneut starten.
+Seiten der eigenen Kampagne behalten beim Aktualisieren ihren Status und ihre Schlüssel; gedruckte QR-Codes bleiben gültig.
+
 Leads und Seitentexte liefert ein Agent mit dem Skill `.claude/skills/b2b-postal-acquisition` (Recherche,
 Belege, Dateiformate). Seine Dateien liegen unter `data/<kampagne>/` und werden nie committet.
 

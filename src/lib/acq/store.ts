@@ -19,7 +19,8 @@ export interface AcqStore {
   evidence(leadId: string): Promise<Pick<Evidence, "ref" | "kind">[]>
   latestProposal(leadId: string): Promise<ProposalRow | undefined>
   addProposal(leadId: string, content: unknown, sha256: string, actor: string): Promise<ProposalRow>
-  setSlug(leadId: string, slug: string): Promise<void>
+  /** null releases a conflicting slug only after page setup failed (resume_state = researched). */
+  setSlug(leadId: string, slug: string | null): Promise<void>
   suppress(domain: string, company: string, reason: string, source: string): Promise<void>
   isSuppressed(domain: string, company: string): Promise<boolean>
   transition(leadId: string, to: LeadState, actor: string, reason?: string | null, detail?: Record<string, unknown>): Promise<LeadRow>
@@ -72,7 +73,9 @@ export function sqlAcqStore(sql: Sql): AcqStore {
       return row
     },
     async setSlug(leadId, slug) {
-      await sql`update acq.leads set slug = ${slug}, updated_at = now() where id = ${leadId} and (slug is null or slug = ${slug})`
+      await sql`update acq.leads set slug = ${slug}, updated_at = now() where id = ${leadId}
+                and (slug is null or slug = ${slug}
+                     or (${slug}::text is null and state = 'failed' and resume_state = 'researched'))`
     },
     async suppress(domain, company, reason, source) {
       await sql`insert into acq.suppression (domain, company, reason, source) values (${domain}, ${company}, ${reason}, ${source}) on conflict do nothing`

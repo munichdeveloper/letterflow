@@ -4,6 +4,7 @@ import { advance, approve, importLeads, importProposals, sha256, type ChainDeps,
 import { jevPrivacyScore } from "@/lib/acq/privacy"
 import { checkLead, checkProposal, companyHasPersonName } from "@/lib/acq/rules"
 import type { AcqStore, CampaignRow, LeadRow, ProposalRow } from "@/lib/acq/store"
+import { setupPages, type DirectusDeps } from "@/lib/chain/directus-pages"
 
 const NOW = "2026-11-20T10:00:00+01:00"
 
@@ -322,7 +323,87 @@ describe("chain", () => {
     await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "lead", "johannes")
     await importProposals(store, { campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: "beispiel-vertrieb.de", ...proposal() }] }, log)
     await advance(store, deps, "dsb-agenturen")
-    expect(leads.get("beispiel-vertrieb.de")).toMatchObject({ state: "failed", resume_state: "researched", state_reason: "Directus 503" })
+    expect(leads.get("beispiel-vertrieb.de")).toMatchObject({ state: "failed", resume_state: "researched", state_reason: "Directus 503", slug: "beispiel-vertrieb" })
+    expect(await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: "beispiel-vertrieb.de", ...proposal(), slug: "beispiel-test" }],
+    }, log)).toMatchObject({ refused: 1 })
+  })
+
+  it.each(["test", "production"] as const)("isolates a slug collision in %s and resumes with an imported replacement slug", async (environment) => {
+    const { store, leads, events } = memoryStore(environment)
+    const calls: { method: string; path: string; body: any }[] = []
+    const directus: DirectusDeps = {
+      url: "https://cms.example.de", collection: "landingpages", siteUrl: "https://www.example.de", token: "test-token",
+      async fetch(url, init) {
+        const parsed = new URL(url)
+        const method = init?.method ?? "GET"
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ method, path: parsed.pathname, body })
+        let data: unknown
+        if (method === "GET" && parsed.pathname === "/items/landingpages") {
+          data = parsed.searchParams.get("filter[slug][_eq]") === "beispiel" ? [{ id: 3, campaign: "andere-kampagne" }] : []
+        } else if (method === "GET" && parsed.pathname === "/items/landingpages_keys") {
+          data = []
+        } else if (method === "POST" && parsed.pathname === "/items/landingpages") {
+          data = { id: body.slug === "beispiel-test" ? 5 : 4 }
+        } else if (method === "POST" && parsed.pathname === "/items/landingpages_keys") {
+          data = {}
+        } else {
+          throw new Error(`Unexpected Directus request: ${method} ${parsed.pathname}`)
+        }
+        return new Response(JSON.stringify({ data }))
+      },
+    }
+    const messages: string[] = []
+    const { deps, uploads } = fakeDeps({ setupPages: (seed) => setupPages(seed, directus), log: (line) => messages.push(line) })
+    const other = candidate({
+      company: "Muster GmbH", domain: "muster.example", imprintUrl: "https://muster.example/impressum",
+      evidence: candidate().evidence.map((e) => ({ ...e, sourceUrl: "https://muster.example/leistungen" })),
+    })
+    const candidates = [candidate({ company: "Beispiel GmbH" }), other]
+    // Exercise a conflict both before and after a successful lead.
+    if (environment === "production") candidates.reverse()
+    await importLeads(store, { campaign: "dsb-agenturen", agent: "claude", leads: candidates }, log)
+    for (const lead of candidates) await approve(store, "dsb-agenturen", lead.domain, "lead", "johannes")
+    await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [
+        { domain: "beispiel-vertrieb.de", ...proposal(), slug: "beispiel" },
+        { domain: "muster.example", ...proposal(), slug: "muster" },
+      ],
+    }, log)
+
+    await advance(store, deps, "dsb-agenturen")
+    const conflict = leads.get("beispiel-vertrieb.de")!
+    expect(conflict).toMatchObject({ state: "failed", resume_state: "researched", slug: null })
+    expect(conflict.state_reason).toMatch(/Slug „beispiel“.*„andere-kampagne“.*import-proposals/)
+    expect(messages.some((line) => line.includes(conflict.state_reason!))).toBe(true)
+    expect(leads.get("muster.example")).toMatchObject({ state: "page_ready", slug: "muster" })
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false)
+    expect(calls.filter((c) => c.path === "/items/landingpages_keys" && c.method === "POST").every((c) => c.body.landingpage === 4)).toBe(true)
+
+    const invalid = proposal()
+    invalid.page.observations[0].evidenceRef = "unbekannt"
+    expect(await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: conflict.domain, ...invalid, slug: "beispiel-test" }],
+    }, log)).toMatchObject({ refused: 1 })
+    expect(conflict).toMatchObject({ state: "failed", slug: null })
+
+    expect(await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: conflict.domain, ...proposal(), slug: "beispiel-test" }],
+    }, log)).toMatchObject({ stored: 1, refused: 0 })
+    expect(conflict).toMatchObject({ state: "researched", slug: "beispiel-test", resume_state: null })
+    expect(events).toContain(`${conflict.domain}:failed>researched`)
+    await advance(store, deps, "dsb-agenturen")
+    expect(conflict.state).toBe("page_ready")
+    expect(calls.find((c) => c.method === "POST" && c.body.slug === "beispiel-test")?.body).toMatchObject({
+      company: "Beispiel GmbH", slug: "beispiel-test", campaign: "dsb-agenturen",
+    })
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/items/landingpages").map((c) => c.body.slug)).toEqual(["muster", "beispiel-test"])
+    expect(await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: conflict.domain, ...proposal(), slug: "noch-ein-slug" }],
+    }, log)).toMatchObject({ refused: 1 })
+    expect(conflict.slug).toBe("beispiel-test")
+    expect(uploads).toEqual([])
   })
 
   it("hashes are stable", () => expect(sha256("a")).toHaveLength(64))

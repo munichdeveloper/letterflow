@@ -44,7 +44,7 @@ describe("Directus-Seiten", () => {
 
   it("legt für eine Testkampagne nie einen Schlüssel „brief“ nach, auch wenn er fehlt", async () => {
     const { calls, deps } = fake((c) => {
-      if (c.path.startsWith("/items/landingpages?")) return { data: [{ id: 3 }] }
+      if (c.path.startsWith("/items/landingpages?")) return { data: [{ id: 3, campaign: "muster-kampagne" }] }
       if (c.path.startsWith("/items/landingpages_keys?")) return { data: [] }
       return { data: {} }
     })
@@ -58,10 +58,10 @@ describe("Directus-Seiten", () => {
       if (c.path === "/items/landingpages") return { data: { id: 7 } }
       return { data: {} }
     })
-    await setupPages(seed("beispiel-gmbh"), deps)
+    await setupPages(seed("beispiel-test"), deps)
     const posts = calls.filter((c) => c.method === "POST")
     expect(posts).toHaveLength(3)
-    expect(posts[0].body).toMatchObject({ slug: "beispiel-gmbh", campaign: "muster-kampagne", status: "published", offer: "dsb" })
+    expect(posts[0].body).toMatchObject({ slug: "beispiel-test", campaign: "muster-kampagne", status: "published", offer: "dsb" })
     expect(posts[0].body).not.toHaveProperty("letter")
     expect(posts.slice(1).map((p) => p.body.purpose)).toEqual(["brief", "test"])
     for (const p of posts.slice(1)) {
@@ -73,17 +73,36 @@ describe("Directus-Seiten", () => {
 
   it.each(["test", "production"] as const)("aktualisiert vorhandene Seite für %s nur in den Texten und legt keine Schlüssel an", async (environment) => {
     const { calls, deps } = fake((c) => {
-      if (c.path.startsWith("/items/landingpages?")) return { data: [{ id: 3 }] }
+      if (c.path.startsWith("/items/landingpages?")) return { data: [{ id: 3, campaign: "muster-kampagne" }] }
       if (c.path.startsWith("/items/landingpages_keys?")) return { data: [{ purpose: "brief", access_key: "a".repeat(22) }, { purpose: "test", access_key: "b".repeat(22) }] }
       return { data: {} }
     })
-    await setupPages({ ...seed("beispiel-gmbh"), environment }, deps)
+    await setupPages({ ...seed("beispiel"), environment }, deps)
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0)
     const patches = calls.filter((c) => c.method === "PATCH")
     expect(patches).toHaveLength(1)
     expect(patches[0].path).toBe("/items/landingpages/3")
     for (const field of ["slug", "letter", "status", "campaign"]) expect(patches[0].body).not.toHaveProperty(field)
     expect(patches[0].body.headline).toBe("Hallo Beispiel GmbH")
+  })
+
+  it.each(["test", "production"] as const)("ändert bei %s keine Seite oder Schlüssel einer fremden Kampagne", async (environment) => {
+    const { calls, deps } = fake(() => ({ data: [{ id: 3, campaign: "andere-kampagne" }] }))
+
+    await expect(setupPages({ ...seed("beispiel"), environment }, deps)).rejects.toThrow(
+      "Slug „beispiel“ gehört schon zur Kampagne „andere-kampagne“. Bitte mit import-proposals einen neuen Vorschlag mit einem anderen Slug einlesen.",
+    )
+    expect(calls).toHaveLength(1)
+    expect(calls[0].method).toBe("GET")
+    const query = new URL(calls[0].path, deps.url).searchParams
+    expect(query.get("filter[slug][_eq]")).toBe("beispiel")
+    expect(query.get("fields")).toBe("id,campaign")
+  })
+
+  it.each([null, undefined])("ändert auch keine Seite ohne lesbaren Kampagnenschlüssel (%s)", async (campaign) => {
+    const { calls, deps } = fake(() => ({ data: [{ id: 3, campaign }] }))
+    await expect(setupPages(seed("beispiel"), deps)).rejects.toThrow(/Slug „beispiel“.*ohne Kampagnenschlüssel/)
+    expect(calls.map((c) => c.method)).toEqual(["GET"])
   })
 
   it("lehnt ungültige Slugs ab", async () => {
