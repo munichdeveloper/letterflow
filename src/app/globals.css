@@ -57,6 +57,8 @@ main.inbox-main { max-width: none; }
 h1 { font-size: 20px; margin: 0 0 16px; }
 h2 { font-size: 17px; margin: 24px 0 8px; }
 .muted { color: var(--muted); }
+.landing-page-link { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 12px; overflow-wrap: anywhere; }
+.landing-page-link > * { min-width: 0; max-width: 100%; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 12px; }
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

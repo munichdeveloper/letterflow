@@ -127,4 +127,20 @@ describe("Directus-Seiten", () => {
     expect(urls.get("beispiel-gmbh")).toBe(`https://www.example.de/fuer/beispiel-gmbh?k=${"c".repeat(22)}`)
     expect(decodeURIComponent(calls[0].path)).toContain("filter[purpose][_eq]=test")
   })
+
+  it("briefUrls prüft bei der Seitenprüfung auch Kampagne und Firma hinter demselben Slug", async () => {
+    const page = { slug: "beispiel", campaign: "beispiel-kampagne", company: "Beispiel GmbH" }
+    const { calls, deps } = fake(() => ({ data: [
+      { access_key: "x".repeat(22), landingpage: { ...page, campaign: "andere-kampagne" } },
+      { access_key: "y".repeat(22), landingpage: { ...page, company: "Andere Beispiel GmbH" } },
+      { access_key: "z".repeat(22), landingpage: { slug: "beispiel" } },
+      { access_key: "t".repeat(22), landingpage: page },
+    ] }))
+    const urls = await briefUrls(["beispiel"], deps, "test", { campaign: page.campaign, company: page.company })
+    expect([...urls]).toEqual([["beispiel", `https://www.example.de/fuer/beispiel?k=${"t".repeat(22)}`]])
+    const params = new URL(calls[0].path, deps.url).searchParams
+    expect(params.get("filter[landingpage][campaign][_eq]")).toBe(page.campaign)
+    expect(params.get("filter[landingpage][company][_eq]")).toBe(page.company)
+    expect(params.get("fields")).toBe("access_key,landingpage.slug,landingpage.campaign,landingpage.company")
+  })
 })

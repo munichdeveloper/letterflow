@@ -2,7 +2,8 @@ import Link from "next/link"
 import { Shell } from "@/components/shell"
 import { InboxDetail } from "@/components/inbox-detail"
 import { buildInbox, inboxContext, inboxTime, isInboxKind, type InboxKind } from "@/lib/inbox"
-import type { ReviewTab } from "@/lib/inbox-review"
+import { reviewTab, type ReviewTab } from "@/lib/inbox-review"
+import { getLandingPagePreview } from "@/lib/server/landing-page-preview"
 import { getCampaign, leadDetail, listInboxLeads } from "@/lib/server/queries"
 import { requireUser } from "@/lib/server/session"
 
@@ -33,6 +34,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const [detail, campaign] = selected
     ? await Promise.all([leadDetail(selected.campaign_key, selected.domain), getCampaign(selected.campaign_key)])
     : [undefined, undefined]
+  const pagePreview = detail && campaign && reviewTab(detail.lead.state, one(params.tab)) === "seite"
+    ? await getLandingPagePreview(detail.lead)
+    : null
   // Nach Entscheidung oder Überspringen: nächster Eintrag, am Ende der Liste wieder der erste.
   const nextEntry = view.next ?? view.entries.find((e) => e.id !== selected?.id)
   const chips: { label: string; n: number; art: string | null }[] = [
@@ -77,6 +81,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               <InboxDetail
                 campaign={campaign}
                 detail={detail}
+                pagePreview={pagePreview}
                 tab={one(params.tab)}
                 tabHref={(tab: ReviewTab) => href({ art, kampagne, lead: selected.id, tab })}
                 nextHref={href({ art, kampagne, lead: nextEntry?.id })}
