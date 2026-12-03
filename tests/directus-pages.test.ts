@@ -11,7 +11,7 @@ function page(slug: string) {
     points: "Punkte", offer: "dsb", letter: { address: ["Beispiel GmbH", "Musterweg 1"], subject: "Betreff", body: ["Text"] },
   }
 }
-const seed = (...slugs: string[]): Seed => ({ campaign: "muster-kampagne", letter: {}, pages: slugs.map(page) })
+const seed = (...slugs: string[]): Seed => ({ campaign: "muster-kampagne", environment: "production", letter: {}, pages: slugs.map(page) })
 
 function fake(handler: (c: Call) => { status?: number; data?: unknown }) {
   const calls: Call[] = []
@@ -30,6 +30,28 @@ function fake(handler: (c: Call) => { status?: number; data?: unknown }) {
 }
 
 describe("Directus-Seiten", () => {
+  it("legt Seiten einer Testkampagne veröffentlicht, aber nur mit Schlüssel „test“ an", async () => {
+    const { calls, deps } = fake((c) => {
+      if (c.method === "GET") return { data: [] }
+      if (c.path === "/items/landingpages") return { data: { id: 7 } }
+      return { data: {} }
+    })
+    await setupPages({ ...seed("beispiel-gmbh"), environment: "test" }, deps)
+    const posts = calls.filter((c) => c.method === "POST")
+    expect(posts[0].body).toMatchObject({ slug: "beispiel-gmbh", status: "published" })
+    expect(posts.slice(1).map((p) => p.body.purpose)).toEqual(["test"])
+  })
+
+  it("legt für eine Testkampagne nie einen Schlüssel „brief“ nach, auch wenn er fehlt", async () => {
+    const { calls, deps } = fake((c) => {
+      if (c.path.startsWith("/items/landingpages?")) return { data: [{ id: 3 }] }
+      if (c.path.startsWith("/items/landingpages_keys?")) return { data: [] }
+      return { data: {} }
+    })
+    await setupPages({ ...seed("beispiel-gmbh"), environment: "test" }, deps)
+    expect(calls.filter((c) => c.method === "POST").map((p) => p.body.purpose)).toEqual(["test"])
+  })
+
   it("legt neue Seite und zwei Schlüssel an, ohne Brief", async () => {
     const { calls, deps } = fake((c) => {
       if (c.method === "GET") return { data: [] }
@@ -49,13 +71,13 @@ describe("Directus-Seiten", () => {
     }
   })
 
-  it("aktualisiert vorhandene Seite nur in den Texten und legt keine Schlüssel an", async () => {
+  it.each(["test", "production"] as const)("aktualisiert vorhandene Seite für %s nur in den Texten und legt keine Schlüssel an", async (environment) => {
     const { calls, deps } = fake((c) => {
       if (c.path.startsWith("/items/landingpages?")) return { data: [{ id: 3 }] }
       if (c.path.startsWith("/items/landingpages_keys?")) return { data: [{ purpose: "brief", access_key: "a".repeat(22) }, { purpose: "test", access_key: "b".repeat(22) }] }
       return { data: {} }
     })
-    await setupPages(seed("beispiel-gmbh"), deps)
+    await setupPages({ ...seed("beispiel-gmbh"), environment }, deps)
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0)
     const patches = calls.filter((c) => c.method === "PATCH")
     expect(patches).toHaveLength(1)
@@ -97,5 +119,12 @@ describe("Directus-Seiten", () => {
     const query = decodeURIComponent(calls[0].path)
     expect(query).toContain("filter[purpose][_eq]=brief")
     expect(query).toContain("filter[active][_eq]=true")
+  })
+
+  it("briefUrls fragt für Testbriefe die Schlüssel „test“ ab", async () => {
+    const { calls, deps } = fake(() => ({ data: [{ access_key: "c".repeat(22), landingpage: { slug: "beispiel-gmbh" } }] }))
+    const urls = await briefUrls(["beispiel-gmbh"], deps, "test")
+    expect(urls.get("beispiel-gmbh")).toBe(`https://www.example.de/fuer/beispiel-gmbh?k=${"c".repeat(22)}`)
+    expect(decodeURIComponent(calls[0].path)).toContain("filter[purpose][_eq]=test")
   })
 })

@@ -11,14 +11,14 @@ import type { LeadState } from "@/lib/acq/contracts"
 import { approve } from "@/lib/acq/pipeline"
 import { sqlAcqStore } from "@/lib/acq/store"
 import { actorFor, canReject, canResume, STAGE_FOR_STATE } from "@/lib/approvals"
-import { campaignFromForm } from "@/lib/campaigns"
+import { CAMPAIGN_ENVIRONMENT_LABELS, CampaignEnvironmentSchema, CampaignInputSchema, campaignFromForm } from "@/lib/campaigns"
 import { INTEGRATION_KEYS, parseIntegrationConfig, testIntegration, type IntegrationKey } from "@/lib/integrations"
 import { interestBalancingFromForm } from "@/lib/interest-balancing"
 import { runChain } from "@/lib/server/chain"
 import { submitTestLetters } from "@/lib/server/submit-letters"
 import { db } from "@/lib/server/db"
 import { approveInterestBalancing, saveInterestBalancing } from "@/lib/server/interest-balancings"
-import { createCampaign, getIntegration, leadDetail, recordIntegrationTest, saveIntegration, updateCampaign } from "@/lib/server/queries"
+import { createCampaign, getIntegration, leadDetail, recordIntegrationTest, saveIntegration, setCampaignEnvironment, updateCampaign } from "@/lib/server/queries"
 import { requireUser } from "@/lib/server/session"
 
 export type FormState = { error?: string; ok?: string }
@@ -76,6 +76,26 @@ function revalidateCampaign(campaign: string) {
   revalidatePath("/campaigns")
   revalidatePath(`/campaigns/${campaign}`)
   revalidatePath(`/campaigns/${campaign}/edit`)
+}
+
+/** Bewusst bestätigte Umstellung, getrennt vom Speichern der Kampagnendaten. */
+export async function changeCampaignEnvironment(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser()
+  try {
+    const campaign = CampaignInputSchema.shape.key.parse(String(form.get("campaign") ?? "").trim())
+    const environment = CampaignEnvironmentSchema.removeDefault().parse(form.get("environment"))
+    if (form.get("confirmEnvironment") !== environment) throw new Error("Bitte die Umstellung der Kampagnenumgebung ausdrücklich bestätigen.")
+    const saved = await setCampaignEnvironment(campaign, environment, actorFor(user.name))
+    revalidateCampaign(campaign)
+    return { ok: `Kampagne auf „${CAMPAIGN_ENVIRONMENT_LABELS[saved]}“ umgestellt.` }
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error) {
+      if (error.code === "55000") return { error: "Diese Kampagne hat bereits Briefe in der Outbox und kann nicht auf Test zurückgestellt werden." }
+      if (error.code === "55006") return { error: "Für diese Kampagne liegen schon Briefe mit dem Test-Schlüssel zur Freigabe bereit (Brief erzeugt oder freigegeben). Erst diese Leads abschließen oder zurückweisen, dann auf Echt umstellen." }
+      if (error.code === "P0002") return { error: "Diese Kampagne gibt es nicht mehr. Bitte die Seite neu laden." }
+    }
+    return { error: message(error) }
+  }
 }
 
 /** Interessenabwägung (.md oder .pdf, höchstens 2 MB) als neue Version speichern. Bis zur Freigabe keine Brieffreigabe. */

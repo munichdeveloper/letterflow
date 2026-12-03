@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation"
+import { CampaignEnvironmentBadge } from "@/components/campaign-environment"
 import { CampaignForm, InterestBalancingApprove, InterestBalancingUpload } from "@/components/forms"
 import { Shell } from "@/components/shell"
 import { LetterSettingsSchema, type CampaignInput } from "@/lib/campaigns"
@@ -25,11 +26,13 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ k
     offer: row.offer,
     segment: row.segment,
     status: row.status,
+    environment: row.environment,
     letter: letter.success ? letter.data : { ...(row.letter as object), signature: [] },
   } as CampaignInput
   return (
     <Shell user={user.name} active="campaigns">
       <h1>{row.title} bearbeiten</h1>
+      <CampaignEnvironmentBadge environment={row.environment} />
 
       <h2>Interessenabwägung</h2>
       <p className={isInterestBalancingApproved(latest) ? "ok" : "bad"}>

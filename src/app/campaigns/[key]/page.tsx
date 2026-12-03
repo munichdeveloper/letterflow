@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ChainButton, SubmitTestLettersButton } from "@/components/forms"
+import { CampaignEnvironmentBadge } from "@/components/campaign-environment"
+import { CampaignEnvironmentForm, ChainButton, SubmitTestLettersButton } from "@/components/forms"
 import { Shell } from "@/components/shell"
 import { STATE_LABELS, WAITING_FOR_HUMAN } from "@/lib/campaigns"
 import { interestBalancingLabel, isInterestBalancingApproved } from "@/lib/interest-balancing"
@@ -22,6 +23,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ key: 
         <h1>{campaign.title}</h1>
         <Link href={`/campaigns/${key}/edit`}>Bearbeiten</Link>
       </div>
+      <CampaignEnvironmentBadge environment={campaign.environment} />
       <p className="muted">{campaign.key} · Angebot {campaign.offer} · {campaign.status}</p>
       <p>{campaign.segment}</p>
       <p className={isInterestBalancingApproved(balancing) ? undefined : "bad"}>
@@ -30,6 +32,9 @@ export default async function CampaignPage({ params }: { params: Promise<{ key: 
         {balancing && <> · <a href={`/campaigns/${key}/interest-balancing/${balancing.version}`} target="_blank" rel="noreferrer">ansehen</a></>}
         {" · "}<Link href={`/campaigns/${key}/edit`}>{isInterestBalancingApproved(balancing) ? "neue Version hochladen" : balancing ? "freigeben oder neue Version" : "hochladen"}</Link>
       </p>
+      <section className="card" aria-label="Kampagnenumgebung ändern">
+        <CampaignEnvironmentForm key={campaign.environment} campaign={campaign.key} environment={campaign.environment} hasLetters={campaign.has_letters} />
+      </section>
       <h2>Kette</h2>
       <p className="muted">Treibt jeden Lead so weit, wie es ohne Mensch geht: Seiten anlegen, Briefe bauen, freigegebene Briefe prüfen und zu Pingen (Staging) laden.</p>
       <ChainButton campaign={campaign.key} />

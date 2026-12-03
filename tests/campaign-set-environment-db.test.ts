@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vitest"
 import { startTestDatabase, type TestDatabase } from "./helpers/postgres"
 
 /**
- * Migration 20261130150000_acq_set_campaign_environment.sql gegen das Testgerüst des Kerns.
+ * Migrationen 20261130150000 und 20261203000000 (acq.set_campaign_environment) gegen das Testgerüst des Kerns.
  * Nur erfundene Daten. Ohne Postgres wird übersprungen.
  */
 
@@ -60,6 +60,22 @@ describe.skipIf(!pg)("Kampagnen-Umgebung umstellen", () => {
     expect(await environment(db.admin, "beispiel-mit-brief")).toBe("production")
   })
 
+  it("Test auf Echt gesperrt, solange Briefe mit Test-Schlüssel erzeugt oder freigegeben sind", async () => {
+    for (const [key, state] of [["beispiel-brief-fertig", "letter_ready"], ["beispiel-brief-frei", "letter_approved"]] as const) {
+      await campaign(db.admin, key)
+      await db.admin`insert into acq.leads (campaign_id, domain, company, state)
+                     select id, ${`${key}.example`}, 'Beispiel GmbH', ${state} from acq.campaigns where key = ${key}`
+      await expect(db.app`select acq.set_campaign_environment(${key}, 'production', 'human:erika')`).rejects.toMatchObject({ code: "55006" })
+      expect(await environment(db.admin, key)).toBe("test")
+    }
+
+    await campaign(db.admin, "beispiel-seite-frei")
+    await db.admin`insert into acq.leads (campaign_id, domain, company, state)
+                   select id, 'seite.example', 'Muster AG', 'page_approved' from acq.campaigns where key = 'beispiel-seite-frei'`
+    await db.app`select acq.set_campaign_environment('beispiel-seite-frei', 'production', 'human:erika')`
+    expect(await environment(db.admin, "beispiel-seite-frei")).toBe("production")
+  })
+
   it("lehnt unbekannte Werte und Kampagnen ab", async () => {
     await campaign(db.admin, "beispiel-wert")
     await expect(db.app`select acq.set_campaign_environment('beispiel-wert', 'staging', 'human:erika')`).rejects.toMatchObject({ code: "22023" })
@@ -68,6 +84,7 @@ describe.skipIf(!pg)("Kampagnen-Umgebung umstellen", () => {
 
   it("Migration läuft ein zweites Mal ohne Fehler, Funktion nur für die App-Rolle", async () => {
     await db.admin.unsafe(readFileSync("supabase/migrations/20261130150000_acq_set_campaign_environment.sql", "utf8"))
+    await db.admin.unsafe(readFileSync("supabase/migrations/20261203000000_acq_set_campaign_environment_built_letters.sql", "utf8"))
     const rights = await db.admin<{ role: string; allowed: boolean }[]>`
       select r as role, has_function_privilege(r, 'acq.set_campaign_environment(text, text, text)', 'execute') as allowed
       from unnest(array['anon', 'authenticated', 'bos_automation']) r`

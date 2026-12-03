@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { CampaignEnvironmentBadge } from "@/components/campaign-environment"
 import { Shell } from "@/components/shell"
 import { STATE_LABELS, WAITING_FOR_HUMAN } from "@/lib/campaigns"
 import { interestBalancingLabel, isInterestBalancingApproved } from "@/lib/interest-balancing"
@@ -23,7 +24,10 @@ export default async function CampaignsPage() {
           const waiting = WAITING_FOR_HUMAN.reduce((a, s) => a + (c.counts[s] ?? 0), 0)
           return (
             <div className="card" key={c.key}>
-              <Link href={`/campaigns/${c.key}`}><strong>{c.title}</strong></Link>
+              <div className="row">
+                <Link href={`/campaigns/${c.key}`}><strong>{c.title}</strong></Link>
+                <CampaignEnvironmentBadge environment={c.environment} />
+              </div>
               <div className="muted">{c.key} · Angebot {c.offer} · {c.status}</div>
               <p>{c.segment}</p>
               <div>{total} Leads{waiting ? <span className="warn"> · {waiting} warten auf Freigabe</span> : null}</div>
