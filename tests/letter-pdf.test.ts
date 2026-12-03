@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { inflateSync } from "node:zlib"
 import { describe, expect, it, vi } from "vitest"
 import type { SeedPage } from "@/lib/acq/pipeline"
 import { LetterSettingsSchema } from "@/lib/campaigns"
@@ -50,6 +51,21 @@ function seedPage(body: string[]): SeedPage {
 const PAGE_URL = "https://www.example.de/fuer/beispiel-gmbh?k=abcdefghijklmnopqrstuv"
 const pageCount = (pdf: Uint8Array) => (Buffer.from(pdf).toString("latin1").match(/\/Type \/Page(?!s)/g) ?? []).length
 
+// PDFKit's standard Helvetica uses WinAnsi. Read its actual compressed text streams without a PDF dependency.
+function textStreams(pdf: Uint8Array) {
+  return [...Buffer.from(pdf).toString("latin1").matchAll(/\bstream\r?\n([\s\S]*?)\r?\nendstream/g)]
+    .map((match) => inflateSync(Buffer.from(match[1], "latin1")).toString("latin1"))
+    .filter((stream) => /^BT$/m.test(stream))
+}
+
+function textRuns(pdf: Uint8Array) {
+  return textStreams(pdf).flatMap((stream) => [...stream.matchAll(/BT\s([\s\S]*?)\sET/g)].map((match) => {
+    const hex = [...match[1].matchAll(/<([\da-f]+)>/gi)].map((part) => part[1]).join("")
+    const position = match[1].match(/1 0 0 1 ([\d.-]+) ([\d.-]+) Tm/)
+    return { text: new TextDecoder("windows-1252").decode(Buffer.from(hex, "hex")), x: Number(position?.[1]), y: Number(position?.[2]) }
+  }))
+}
+
 describe("Brief-PDF", () => {
   it("baut genau eine Seite mit dem ersten Unterschriftsnamen als Autor", async () => {
     const body = ["Auf Ihrer Website ist uns aufgefallen, dass …", "- erster Punkt", "- zweiter Punkt", "Wir zeigen Ihnen gern, wie es einfacher geht."]
@@ -62,6 +78,52 @@ describe("Brief-PDF", () => {
     const authorRef = text.match(/\/Author (\d+) 0 R/)?.[1]
     expect(authorRef).toBeDefined()
     expect(text).toMatch(new RegExp(`(^|\\n)${authorRef} 0 obj\\s*\\(Max Muster\\)`))
+  })
+
+  it.each([
+    { form: "drei Zeilen in einem Absatz", body: ["- Erster Punkt\n- Zweiter Punkt\n- Dritter Punkt"] },
+    { form: "einzelne Punkt-Absätze", body: ["- Erster Punkt", "- Zweiter Punkt", "- Dritter Punkt"] },
+    { form: "Einleitung und Punkte im selben Absatz", body: ["Für die Beispiel GmbH:\n- Erster Punkt\n- Zweiter Punkt\n- Dritter Punkt"] },
+  ])("zeichnet drei echte Aufzählungszeichen: $form", async ({ body }) => {
+    const pdf = await buildLetterPdf({ letter, page: seedPage(body), url: PAGE_URL })
+    const text = textRuns(pdf).map((run) => run.text).join("\n")
+    expect(pageCount(pdf)).toBe(1)
+    expect(text.match(/•/g)).toHaveLength(3)
+    expect(text).not.toMatch(/^- /m)
+    for (const item of ["Erster Punkt", "Zweiter Punkt", "Dritter Punkt"]) expect(text).toContain(item)
+    if (body[0].startsWith("Für")) expect(text).toContain("Für die Beispiel GmbH:")
+  })
+
+  it("zeichnet beide Schreibweisen einschließlich Fortsetzung und Einleitung identisch", async () => {
+    const items = ["- Erster Punkt\nFortsetzung des ersten Punkts", "- Zweiter Punkt", "- Dritter Punkt"]
+    const date = new Date("2026-12-03T10:00:00Z")
+    const separate = await buildLetterPdf({ letter, page: seedPage(["Für die Beispiel GmbH:", ...items, "Gern erfahren Sie mehr."]), url: PAGE_URL, date })
+    const combined = await buildLetterPdf({ letter, page: seedPage([`Für die Beispiel GmbH:\n${items.join("\n")}`, "Gern erfahren Sie mehr."]), url: PAGE_URL, date })
+    expect(textStreams(combined)).toEqual(textStreams(separate))
+  })
+
+  it("richtet umgebrochene und explizite Folgezeilen am Text aus und setzt kleinere Punkt-Abstände", async () => {
+    const body = [`- Erster Punkt: ${"Datenschutz bei der Beispiel GmbH. ".repeat(4)}\nFortsetzung ohne Listenmarker.\n- Zweiter Punkt`, "Ein eigener Absatz."]
+    const pdf = await buildLetterPdf({ letter, page: seedPage(body), url: PAGE_URL })
+    const runs = textRuns(pdf)
+    const bullets = runs.flatMap((run, i) => run.text === "•" ? [i] : [])
+    expect(bullets).toHaveLength(2)
+    const firstItem = runs.slice(bullets[0] + 1, bullets[1])
+    const secondItem = runs[bullets[1] + 1]
+    expect(firstItem.length).toBeGreaterThan(2)
+    for (const run of firstItem) expect(run.x).toBeCloseTo(secondItem.x)
+    const continuation = firstItem.at(-1)!
+    expect(continuation.text).toBe("Fortsetzung ohne Listenmarker.")
+    expect(runs[bullets[0]].x).toBeCloseTo(runs[bullets[1]].x)
+    expect(runs[bullets[0]].x).toBeLessThan(secondItem.x)
+    const paragraph = runs.find((run) => run.text === "Ein eigener Absatz.")!
+    expect(continuation.y - secondItem.y).toBeLessThan(secondItem.y - paragraph.y)
+    expect(paragraph.x).toBeLessThan(secondItem.x)
+  })
+
+  it("berücksichtigt auch Listen in einem Absatz bei der Ein-Seiten-Grenze", async () => {
+    const body = [Array.from({ length: 60 }, (_, i) => `- Punkt ${i + 1} für die Beispiel GmbH`).join("\n")]
+    await expect(buildLetterPdf({ letter, page: seedPage(body), url: PAGE_URL })).rejects.toThrow(/passt .* nicht auf eine Seite/)
   })
 
   it("wirft statt einer zweiten Seite, wenn der Text zu lang ist", async () => {
