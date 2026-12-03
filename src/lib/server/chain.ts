@@ -188,15 +188,8 @@ export async function runChain(sql: Sql, campaignKey: string, env: Env = configE
     lines.push(line)
     log?.(line)
   }
-  const runId = randomUUID()
-  const [claimed] = await sql<{ run_id: string }[]>`
-    insert into acq.chain_runs (campaign_key, run_id, expires_at)
-    values (${campaignKey}, ${runId}, now() + ${CHAIN_RUN_TTL_SECONDS}::int * interval '1 second')
-    on conflict (campaign_key) do update
-      set run_id = excluded.run_id, started_at = now(), expires_at = excluded.expires_at
-      where acq.chain_runs.expires_at <= now()
-    returning run_id`
-  if (!claimed) {
+  const runId = await claimCampaignRun(sql, campaignKey)
+  if (!runId) {
     write("Für diese Kampagne läuft schon ein Lauf. Bitte warten und dann die Seite neu laden.")
     return { ran: false, lines }
   }
@@ -205,7 +198,28 @@ export async function runChain(sql: Sql, campaignKey: string, env: Env = configE
     await advance(sqlAcqStore(sql), chainDeps(sql, integrations, env, { log: write }), campaignKey, { privacyMax: integrations.jev.privacyMax })
     return { ran: true, lines }
   } finally {
-    // Nur die eigene Markierung löschen: Nach Ablauf kann ein anderer Lauf sie übernommen haben.
-    await sql`delete from acq.chain_runs where campaign_key = ${campaignKey} and run_id = ${runId}`
+    await releaseCampaignRun(sql, campaignKey, runId)
   }
+}
+
+/**
+ * Setzt die Sperre einer Kampagne in acq.chain_runs (siehe runChain). Gibt die Lauf-ID zurück, oder undefined, wenn
+ * schon ein Lauf oder ein Abschicken der Testbriefe für diese Kampagne läuft. Beide nutzen dieselbe Zeile, damit sich
+ * Kette (Abgleich) und Abschicken nicht in die Quere kommen.
+ */
+export async function claimCampaignRun(sql: Sql, campaignKey: string): Promise<string | undefined> {
+  const runId = randomUUID()
+  const [claimed] = await sql<{ run_id: string }[]>`
+    insert into acq.chain_runs (campaign_key, run_id, expires_at)
+    values (${campaignKey}, ${runId}, now() + ${CHAIN_RUN_TTL_SECONDS}::int * interval '1 second')
+    on conflict (campaign_key) do update
+      set run_id = excluded.run_id, started_at = now(), expires_at = excluded.expires_at
+      where acq.chain_runs.expires_at <= now()
+    returning run_id`
+  return claimed ? runId : undefined
+}
+
+/** Nur die eigene Markierung löschen: Nach Ablauf kann ein anderer Lauf sie übernommen haben. */
+export async function releaseCampaignRun(sql: Sql, campaignKey: string, runId: string) {
+  await sql`delete from acq.chain_runs where campaign_key = ${campaignKey} and run_id = ${runId}`
 }

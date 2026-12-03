@@ -30,22 +30,75 @@ function outbox(letters: LetterRow[]) {
   return { store, records }
 }
 
+/** Sperre je Kampagne wie acq.chain_runs: ein zweiter claim ohne release bekommt keine Lauf-ID. */
+function locks() {
+  const held = new Set<string>()
+  const events: string[] = []
+  return {
+    events,
+    modules: {
+      async claim(_: unknown, campaign: string) { events.push(`claim ${campaign}`); if (held.has(campaign)) return undefined; held.add(campaign); return `run-${campaign}` },
+      async release(_: unknown, campaign: string) { events.push(`release ${campaign}`); held.delete(campaign) },
+    },
+  }
+}
+
 describe("submitTestLetters", () => {
   it("schickt Sandbox-Entwürfe über Pingen Staging ab und protokolliert den Menschen", async () => {
     const { submitTestLetters } = await import("@/lib/server/submit-letters")
     const { store, records } = outbox([row({}), row({ id: "row-2", landing_slug: "muster-ag", company: "Muster AG", status: "sent" })])
     const sendLetter = vi.fn(async (id: string) => ({ id, status: "submitted" }))
+    const getLetter = vi.fn(async (id: string) => ({ id, status: "valid" }))
     const lines: string[] = []
+    const lock = locks()
     const results = await submitTestLetters(sql, "beispiel-kampagne", "human:erika", env, {
       loadIntegrations: async () => integrations("staging"),
       outbox: () => store,
-      pingen: () => ({ sendLetter }) as never,
+      pingen: () => ({ sendLetter, getLetter }) as never,
+      ...lock.modules,
       log: (line) => lines.push(line),
     })
+    expect(lock.events).toEqual(["claim beispiel-kampagne", "release beispiel-kampagne"])
     expect(results).toEqual([{ slug: "beispiel-gmbh", company: "Beispiel GmbH", action: "submitted", providerStatus: "submitted" }])
     expect(sendLetter).toHaveBeenCalledTimes(1)
     expect(records).toEqual([{ id: "row-1", status: "submitted" }])
     expect(lines.join("\n")).toContain("human:erika")
+  })
+
+  it("sperrt die Kampagne: ein gleichzeitiger zweiter Klick schickt nichts ab", async () => {
+    const { submitTestLetters } = await import("@/lib/server/submit-letters")
+    const { store } = outbox([row({})])
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const sendLetter = vi.fn(async (id: string) => { await gate; return { id, status: "submitted" } })
+    const lock = locks()
+    const modules = {
+      loadIntegrations: async () => integrations("staging"),
+      outbox: () => store,
+      pingen: () => ({ sendLetter, getLetter: async (id: string) => ({ id, status: "valid" }) }) as never,
+      ...lock.modules,
+      log: () => {},
+    }
+    const first = submitTestLetters(sql, "beispiel-kampagne", "human:erika", env, modules)
+    await vi.waitFor(() => expect(sendLetter).toHaveBeenCalledTimes(1))
+    await expect(submitTestLetters(sql, "beispiel-kampagne", "human:max", env, modules)).rejects.toThrow(/läuft gerade/)
+    release()
+    await first
+    expect(sendLetter).toHaveBeenCalledTimes(1)
+    // Nach dem ersten Abschicken ist die Sperre wieder frei.
+    expect(lock.events.at(-1)).toBe("release beispiel-kampagne")
+  })
+
+  it("gibt die Sperre auch nach einem Fehler frei", async () => {
+    const { submitTestLetters } = await import("@/lib/server/submit-letters")
+    const lock = locks()
+    await expect(submitTestLetters(sql, "beispiel-kampagne", "human:erika", env, {
+      loadIntegrations: async () => integrations("staging"),
+      outbox: () => ({ async claim() { throw new Error() }, async record() { throw new Error() }, async list() { throw new Error("DB weg") } }),
+      ...lock.modules,
+      log: () => {},
+    })).rejects.toThrow("DB weg")
+    expect(lock.events).toEqual(["claim beispiel-kampagne", "release beispiel-kampagne"])
   })
 
   it("lehnt Pingen Produktion ab, bevor ein Brief angefasst wird", async () => {

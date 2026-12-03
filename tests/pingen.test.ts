@@ -186,7 +186,10 @@ describe("syncLetter", () => {
 describe("submitSandboxLetter", () => {
   it("versendet nur angelegte Sandbox-Briefe", async () => {
     const { store, records } = fakeStore({ claimed: false, letter: letterRow() })
-    const f = fakeFetch(pingenHandler({ letter: () => json({ data: { id: "letter-1", attributes: { status: "submitted" } } }) }))
+    const f = fakeFetch((c) => {
+      if (c.url.endsWith("/auth/access-tokens")) return json({ access_token: "tok", expires_in: 3600 })
+      return json({ data: { id: "letter-1", attributes: { status: c.method === "PATCH" ? "submitted" : "valid" } } })
+    })
     const pingen = createPingenClient(config, f.impl)
     await submitSandboxLetter({ store, pingen, letter: letterRow({ status: "failed", provider_letter_id: "letter-1" }) })
     await submitSandboxLetter({ store, pingen, letter: letterRow({ status: "created", environment: "production", provider_letter_id: "letter-1" }) })
@@ -194,6 +197,29 @@ describe("submitSandboxLetter", () => {
     await submitSandboxLetter({ store, pingen, letter: letterRow({ status: "created", provider_letter_id: "letter-1" }) })
     expect(records).toEqual([{ id: "row-1", status: "submitted", fields: { providerStatus: "submitted" } }])
     expect(f.calls.some((c) => c.method === "PATCH" && c.url.endsWith("/letter-1/send"))).toBe(true)
+  })
+
+  it("schickt nicht erneut ab, wenn Pingen den Brief schon angenommen hat, und trägt nur submitted nach", async () => {
+    const { store, records } = fakeStore({ claimed: false, letter: letterRow() })
+    const f = fakeFetch(pingenHandler({ letter: () => json({ data: { id: "letter-1", attributes: { status: "accepted" } } }) }))
+    await submitSandboxLetter({ store, pingen: createPingenClient(config, f.impl), letter: letterRow({ status: "created", provider_letter_id: "letter-1" }) })
+    expect(records).toEqual([{ id: "row-1", status: "submitted", fields: { providerStatus: "accepted" } }])
+    expect(f.calls.filter((c) => c.method === "PATCH")).toHaveLength(0)
+  })
+
+  it("meldet verständlich, wenn Pingen angenommen hat, aber das Speichern scheitert", async () => {
+    const store: OutboxStore = {
+      async claim() { throw new Error("nicht erwartet") },
+      async record() { throw new Error("connection terminated") },
+      async list() { return [] },
+    }
+    const f = fakeFetch((c) => {
+      if (c.url.endsWith("/auth/access-tokens")) return json({ access_token: "tok", expires_in: 3600 })
+      const status = c.method === "PATCH" ? "submitted" : "valid"
+      return json({ data: { id: "letter-1", attributes: { status } } })
+    })
+    await expect(submitSandboxLetter({ store, pingen: createPingenClient(config, f.impl), letter: letterRow({ status: "created", provider_letter_id: "letter-1" }) }))
+      .rejects.toThrow(/angenommen, Speichern fehlgeschlagen \(connection terminated\)\. Erneut abschicken/)
   })
 })
 
@@ -220,6 +246,7 @@ describe("submitCampaignLetters", () => {
     const f = fakeFetch((c) => {
       if (c.url.endsWith("/auth/access-tokens")) return json({ access_token: "tok", expires_in: 3600 })
       if (c.url.endsWith("/letter-a/send")) return json({ errors: [{ title: "not valid yet" }] }, 422)
+      if (c.method === "GET") return json({ data: { id: "letter-x", attributes: { status: "valid" } } })
       return json({ data: { id: "letter-b", attributes: { status: "submitted" } } })
     })
     const pingen = createPingenClient(config, f.impl)

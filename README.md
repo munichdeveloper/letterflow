@@ -46,7 +46,10 @@ Pingen bekommt jeden Brief als Entwurf (`auto_send: false`), die Outbox-Zeile st
 `queued`. Abgeschickt wird nur in der App: Unter **Testbriefe abschicken (Pingen Staging)** auf der Kampagnenseite schickt
 ein angemeldeter Mensch die Entwürfe an den (simulierten) Versand von Pingen Staging (`submitted`). Die Kette, das
 MCP-Endpoint und die Befehlszeile schicken nie selbst ab. Der nächste Lauf der Kette gleicht abgeschickte Briefe ab und
-setzt Brief und Lead auf `sent`, sobald Pingen das meldet.
+setzt Brief und Lead auf `sent`, sobald Pingen das meldet. Während des Abschickens ist die Kampagne gesperrt (dieselbe
+Markierung in `acq.chain_runs` wie ein Lauf der Kette), ein zweiter Klick bekommt nur eine Meldung. Vor jedem Brief fragt
+die App Pingen nach dem Status: Ist er dort schon abgeschickt (etwa weil danach das Speichern scheiterte), wird nur
+`submitted` nachgetragen und nicht erneut abgeschickt.
 
 In der App startet **Kette anstoßen** auf der Kampagnenseite einen Lauf und zeigt danach seine Log-Zeilen.
 Pro Kampagne läuft höchstens ein Lauf gleichzeitig (Lauf-Markierung in `acq.chain_runs`, ohne offene Transaktion). Dasselbe auf der Befehlszeile:
