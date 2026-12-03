@@ -35,9 +35,8 @@ export async function listCampaigns() {
 
 export async function getCampaign(key: string) {
   const sql = db()
-  const [row] = await sql<(CampaignSummary & { has_letters: boolean })[]>`
-    select c.key, c.title, c.offer, c.segment, c.status, c.environment, c.letter, '{}'::jsonb as counts, ${sql.unsafe(LATEST_BALANCING)},
-           exists(select 1 from acq.letters l where l.campaign = c.key) as has_letters
+  const [row] = await sql<CampaignSummary[]>`
+    select c.key, c.title, c.offer, c.segment, c.status, c.environment, c.letter, '{}'::jsonb as counts, ${sql.unsafe(LATEST_BALANCING)}
     from acq.campaigns c where c.key = ${key}`
   return row
 }
@@ -84,13 +83,6 @@ export async function createCampaign(input: Omit<CampaignInput, "environment"> &
     returning key`
   if (!row) throw new Error(`Eine Kampagne mit dem Schlüssel „${input.key}“ gibt es schon.`)
   return row.key
-}
-
-/** Eigene Umstellung durch einen Menschen; die Datenbank sperrt den Rückweg bei vorhandenen Outbox-Briefen. */
-export async function setCampaignEnvironment(key: string, environment: CampaignEnvironment, actor: string) {
-  const [row] = await db()<{ environment: CampaignEnvironment }[]>`
-    select acq.set_campaign_environment(${key}, ${environment}, ${actor}) as environment`
-  return row.environment
 }
 
 export async function updateCampaign(key: string, input: CampaignInput) {
