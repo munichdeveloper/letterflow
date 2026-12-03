@@ -134,6 +134,8 @@ button.secondary { background: transparent; color: var(--accent); }
 .inbox .sheet .from { font-size: 8px; text-decoration: underline; color: #555; }
 .inbox .sheet .place { text-align: right; }
 .inbox .sheet p { margin: 0 0 8px; }
+.inbox .sheet .letter-list { margin: 0 0 8px; padding-left: 1.8em; list-style-type: disc; }
+.inbox .sheet .letter-list li + li { margin-top: 4px; }
 .inbox .sheet .qr { position: absolute; right: 32px; bottom: 56px; width: 48px; height: 48px; border: 1px dashed #999; font-size: 8px; display: flex; align-items: center; justify-content: center; }
 .inbox .sheet .foot { position: absolute; left: 32px; right: 32px; bottom: 14px; font-size: 7px; color: #555; border-top: 1px solid #ddd; padding-top: 4px; }
 .inbox .browser { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; width: 520px; max-width: 100%; overflow: hidden; }
