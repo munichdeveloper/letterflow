@@ -10,6 +10,11 @@ export const LANDING_PATH = "/fuer"
 export const LANDING_KEY_PARAM = "k"
 export type LandingKeyPurpose = "brief" | "test"
 
+/** Nur der Slug in Directus erhält die Endung; Lead und Vorschlag behalten ihren Slug. */
+export function directusSlug(slug: string, environment: Seed["environment"]): string {
+  return environment === "test" ? `${slug}-test` : slug
+}
+
 /**
  * Welche Schlüssel eine Seite bekommt und welcher davon in den Brief kommt. Das Feld `purpose` der Schlüssel
  * kennzeichnet in Directus Test und Echt: Die Website speichert es bei jedem Aufruf mit. Seiten einer
@@ -29,6 +34,13 @@ export type DirectusDeps = {
   siteUrl: string
   token: string
   fetch: (url: string, init?: RequestInit) => Promise<Response>
+}
+
+export class LandingSlugConflictError extends Error {
+  constructor(slug: string, campaign: string | null | undefined) {
+    super(`Slug „${slug}“ gehört schon zur Kampagne „${campaign ?? "ohne Kampagnenschlüssel"}“. Bitte mit import-proposals einen neuen Vorschlag mit einem anderen Slug einlesen.`)
+    this.name = "LandingSlugConflictError"
+  }
 }
 
 export function landingOffer(value: unknown): "saas" | "managed" | "dsb" {
@@ -75,6 +87,17 @@ async function api(deps: DirectusDeps, method: string, route: string, body?: unk
   return { status: res.status, data: json.data }
 }
 
+/** Das optionale Directus-Feld muss lesbar/schreibbar sein; bei Ablehnung keine Seite oder Schlüssel anlegen. */
+async function environmentPageApi(deps: DirectusDeps, slug: string, method: "GET" | "POST", route: string, body?: unknown) {
+  try {
+    const result = await api(deps, method, route, body)
+    if (result.status === 403 || result.status === 404) throw new Error(`HTTP ${result.status}`)
+    return result
+  } catch (error) {
+    throw new Error(`Directus-Seite „${slug}“ konnte nicht ${method === "GET" ? "gelesen" : "angelegt"} werden. Bitte prüfen, ob das Feld „environment“ (test/production) in „${deps.collection}“ existiert und das App-Token Lese- und Schreibrecht darauf hat. Ursache: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
 /** The seed also carries the letter of each page; that part never goes to Directus. */
 function pageFields(entry: SeedPage): Omit<SeedPage, "letter"> {
   const { letter: _letter, ...fields } = entry
@@ -90,15 +113,23 @@ export async function setupPages(seed: Seed, deps: DirectusDeps): Promise<void> 
   const pages = deps.collection
   const keys = `${deps.collection}_keys`
   for (const raw of seed.pages) {
-    const entry = pageFields(raw)
-    if (!isValidLandingSlug(entry.slug)) throw new Error(`Ungültiger Slug: ${entry.slug}`)
-    const { data: found } = await api(deps, "GET", `/items/${pages}?filter[slug][_eq]=${encodeURIComponent(entry.slug)}&fields=id&limit=1`)
+    const entry = { ...pageFields(raw), slug: directusSlug(raw.slug, seed.environment) }
+    if (!isValidLandingSlug(entry.slug)) throw new Error(`Ungültiger Slug: ${entry.slug} (Directus: höchstens 60 Zeichen, nur Kleinbuchstaben, Ziffern und einzelne Bindestriche)`)
+    const { data: found } = await environmentPageApi(deps, entry.slug, "GET", `/items/${pages}?filter[slug][_eq]=${encodeURIComponent(entry.slug)}&fields=id,campaign,environment&limit=1`)
+    const existingPage = found?.[0]
+    if (existingPage && existingPage.campaign !== seed.campaign) {
+      throw new LandingSlugConflictError(entry.slug, existingPage.campaign)
+    }
+    const existingEnvironment = existingPage?.environment ?? "production"
+    if (existingPage && existingEnvironment !== seed.environment) {
+      throw new Error(`Slug „${entry.slug}“ gehört zur Umgebung „${existingEnvironment}“, die Kampagne zur Umgebung „${seed.environment}“. Die Seite und ihre Schlüssel bleiben unverändert.`)
+    }
     let pageId: string | number | undefined = found?.[0]?.id
     if (pageId === undefined) {
-      const { data } = await api(deps, "POST", `/items/${pages}`, { ...entry, offer: landingOffer(entry.offer), campaign: seed.campaign, status: "published" })
+      const { data } = await environmentPageApi(deps, entry.slug, "POST", `/items/${pages}`, { ...entry, offer: landingOffer(entry.offer), campaign: seed.campaign, environment: seed.environment, status: "published" })
       pageId = data.id as string | number
     } else {
-      // Texts only (also for test campaigns): status, campaign and keys stay as they are, so printed QR codes keep working.
+      // Own campaign and environment only: status, campaign, environment and keys stay as they are.
       const { slug: _slug, ...texts } = entry
       await api(deps, "PATCH", `/items/${pages}/${pageId}`, { ...texts, offer: landingOffer(entry.offer) })
     }
@@ -115,7 +146,7 @@ export async function setupPages(seed: Seed, deps: DirectusDeps): Promise<void> 
   }
 }
 
-/** slug → URL mit dem aktiven Schlüssel des Zwecks (Standard „brief“), nur für die übergebenen Slugs. */
+/** Directus-Slug → URL mit dem aktiven Schlüssel des Zwecks; Slugs vorher mit directusSlug ableiten. */
 export async function briefUrls(slugs: string[], deps: DirectusDeps, purpose: LandingKeyPurpose = "brief"): Promise<Map<string, string>> {
   assertDeps(deps)
   const wanted = new Set(slugs)

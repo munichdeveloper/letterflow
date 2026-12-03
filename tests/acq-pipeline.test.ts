@@ -4,6 +4,7 @@ import { advance, approve, importLeads, importProposals, sha256, type ChainDeps,
 import { jevPrivacyScore } from "@/lib/acq/privacy"
 import { checkLead, checkProposal, companyHasPersonName } from "@/lib/acq/rules"
 import type { AcqStore, CampaignRow, LeadRow, ProposalRow } from "@/lib/acq/store"
+import { directusSlug, setupPages, type DirectusDeps } from "@/lib/chain/directus-pages"
 
 const NOW = "2026-11-20T10:00:00+01:00"
 
@@ -201,6 +202,32 @@ function fakeDeps(overrides: Partial<ChainDeps> = {}) {
 const log = () => {}
 
 describe("chain", () => {
+  it.each([
+    ["test", 55, true], ["test", 56, false], ["test", 60, false],
+    ["production", 60, true], ["production", 61, false],
+  ] as const)("validates the Directus slug length on import: %s, %s characters", async (environment, length, accepted) => {
+    const { store, leads } = memoryStore(environment)
+    await importLeads(store, { campaign: "dsb-agenturen", agent: "claude", leads: [candidate({ company: "Beispiel GmbH" })] }, log)
+    await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "lead", "johannes")
+    const messages: string[] = []
+    const slug = "b".repeat(length)
+    expect(await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: "beispiel-vertrieb.de", ...proposal(), slug }],
+    }, (line) => messages.push(line))).toEqual({ stored: accepted ? 1 : 0, refused: accepted ? 0 : 1, unchanged: 0 })
+    const lead = leads.get("beispiel-vertrieb.de")!
+    const saved = await store.latestProposal(lead.id)
+    if (accepted) {
+      expect(lead).toMatchObject({ state: "researched", slug })
+      expect(saved?.content.slug).toBe(slug)
+    } else {
+      expect(lead).toMatchObject({ state: "approved", slug: null })
+      expect(saved).toBeUndefined()
+      expect(messages.join("\n")).toContain("Directus-Slug")
+      expect(messages.join("\n")).toContain("höchstens 60 Zeichen")
+      if (environment === "test") expect(messages.join("\n")).toContain("Endung „-test“")
+    }
+  })
+
   it.each(["test", "production"] as const)("runs a %s campaign lead from import to sent, stopping at every human gate", async (environment) => {
     const { store, leads } = memoryStore(environment)
     const { deps, pdfs, uploads, seeds, uploadEnvs, syncEnvs } = fakeDeps()
@@ -322,7 +349,147 @@ describe("chain", () => {
     await approve(store, "dsb-agenturen", "beispiel-vertrieb.de", "lead", "johannes")
     await importProposals(store, { campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: "beispiel-vertrieb.de", ...proposal() }] }, log)
     await advance(store, deps, "dsb-agenturen")
-    expect(leads.get("beispiel-vertrieb.de")).toMatchObject({ state: "failed", resume_state: "researched", state_reason: "Directus 503" })
+    expect(leads.get("beispiel-vertrieb.de")).toMatchObject({ state: "failed", resume_state: "researched", state_reason: "Directus 503", slug: "beispiel-vertrieb" })
+    expect(await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: "beispiel-vertrieb.de", ...proposal(), slug: "beispiel-test" }],
+    }, log)).toMatchObject({ refused: 1 })
+  })
+
+  it.each(["test", "production"] as const)("isolates a slug collision in %s and resumes with an imported replacement slug", async (environment) => {
+    const { store, leads, events } = memoryStore(environment)
+    const conflictSlug = directusSlug("beispiel", environment)
+    const replacementSlug = directusSlug("beispiel-neu", environment)
+    const calls: { method: string; path: string; body: any }[] = []
+    const directus: DirectusDeps = {
+      url: "https://cms.example.de", collection: "landingpages", siteUrl: "https://www.example.de", token: "test-token",
+      async fetch(url, init) {
+        const parsed = new URL(url)
+        const method = init?.method ?? "GET"
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ method, path: parsed.pathname, body })
+        let data: unknown
+        if (method === "GET" && parsed.pathname === "/items/landingpages") {
+          data = parsed.searchParams.get("filter[slug][_eq]") === conflictSlug ? [{ id: 3, campaign: "andere-kampagne", environment }] : []
+        } else if (method === "GET" && parsed.pathname === "/items/landingpages_keys") {
+          data = []
+        } else if (method === "POST" && parsed.pathname === "/items/landingpages") {
+          data = { id: body.slug === replacementSlug ? 5 : 4 }
+        } else if (method === "POST" && parsed.pathname === "/items/landingpages_keys") {
+          data = {}
+        } else {
+          throw new Error(`Unexpected Directus request: ${method} ${parsed.pathname}`)
+        }
+        return new Response(JSON.stringify({ data }))
+      },
+    }
+    const messages: string[] = []
+    const { deps, uploads } = fakeDeps({ setupPages: (seed) => setupPages(seed, directus), log: (line) => messages.push(line) })
+    const other = candidate({
+      company: "Muster GmbH", domain: "muster.example", imprintUrl: "https://muster.example/impressum",
+      evidence: candidate().evidence.map((e) => ({ ...e, sourceUrl: "https://muster.example/leistungen" })),
+    })
+    const candidates = [candidate({ company: "Beispiel GmbH" }), other]
+    // Exercise a conflict both before and after a successful lead.
+    if (environment === "production") candidates.reverse()
+    await importLeads(store, { campaign: "dsb-agenturen", agent: "claude", leads: candidates }, log)
+    for (const lead of candidates) await approve(store, "dsb-agenturen", lead.domain, "lead", "johannes")
+    await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [
+        { domain: "beispiel-vertrieb.de", ...proposal(), slug: "beispiel" },
+        { domain: "muster.example", ...proposal(), slug: "muster" },
+      ],
+    }, log)
+
+    await advance(store, deps, "dsb-agenturen")
+    const conflict = leads.get("beispiel-vertrieb.de")!
+    expect(conflict).toMatchObject({ state: "failed", resume_state: "researched", slug: null })
+    expect(conflict.state_reason).toContain(`Slug „${conflictSlug}“ gehört schon zur Kampagne „andere-kampagne“`)
+    expect(conflict.state_reason).toContain("import-proposals")
+    expect(messages.some((line) => line.includes(conflict.state_reason!))).toBe(true)
+    expect(leads.get("muster.example")).toMatchObject({ state: "page_ready", slug: "muster" })
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false)
+    expect(calls.filter((c) => c.path === "/items/landingpages_keys" && c.method === "POST").every((c) => c.body.landingpage === 4)).toBe(true)
+
+    const invalid = proposal()
+    invalid.page.observations[0].evidenceRef = "unbekannt"
+    expect(await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: conflict.domain, ...invalid, slug: "beispiel-neu" }],
+    }, log)).toMatchObject({ refused: 1 })
+    expect(conflict).toMatchObject({ state: "failed", slug: null })
+
+    expect(await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: conflict.domain, ...proposal(), slug: "beispiel-neu" }],
+    }, log)).toMatchObject({ stored: 1, refused: 0 })
+    expect(conflict).toMatchObject({ state: "researched", slug: "beispiel-neu", resume_state: null })
+    expect(events).toContain(`${conflict.domain}:failed>researched`)
+    await advance(store, deps, "dsb-agenturen")
+    expect(conflict.state).toBe("page_ready")
+    expect(calls.find((c) => c.method === "POST" && c.body.slug === replacementSlug)?.body).toMatchObject({
+      company: "Beispiel GmbH", slug: replacementSlug, campaign: "dsb-agenturen", environment,
+    })
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/items/landingpages").map((c) => c.body.slug)).toEqual([directusSlug("muster", environment), replacementSlug])
+    expect(await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [{ domain: conflict.domain, ...proposal(), slug: "noch-ein-slug" }],
+    }, log)).toMatchObject({ refused: 1 })
+    expect(conflict.slug).toBe("beispiel-neu")
+    expect(uploads).toEqual([])
+  })
+
+  it.each([
+    ["test", "environment"], ["production", "environment"],
+    ["test", "field"], ["production", "field"],
+  ] as const)("isolates a Directus %s campaign's %s error to its lead", async (environment, failure) => {
+    const { store, leads } = memoryStore(environment)
+    const calls: { method: string; path: string; body: any }[] = []
+    const otherEnvironment = environment === "test" ? "production" : "test"
+    const directus: DirectusDeps = {
+      url: "https://cms.example.de", collection: "landingpages", siteUrl: "https://www.example.de", token: "test-token",
+      async fetch(url, init) {
+        const parsed = new URL(url)
+        const method = init?.method ?? "GET"
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ method, path: parsed.pathname, body })
+        let data: unknown = []
+        if (method === "GET" && parsed.pathname === "/items/landingpages" && parsed.searchParams.get("filter[slug][_eq]") === directusSlug("beispiel", environment)) {
+          if (failure === "field") return new Response(JSON.stringify({ errors: [{ message: "Field environment is not available" }] }), { status: 403 })
+          data = [{ id: 3, campaign: "dsb-agenturen", environment: otherEnvironment }]
+        } else if (method === "POST") {
+          data = { id: 4 }
+        }
+        return new Response(JSON.stringify({ data }))
+      },
+    }
+    const other = candidate({
+      company: "Muster GmbH", domain: "muster.example", imprintUrl: "https://muster.example/impressum",
+      evidence: candidate().evidence.map((e) => ({ ...e, sourceUrl: "https://muster.example/leistungen" })),
+    })
+    await importLeads(store, { campaign: "dsb-agenturen", agent: "claude", leads: [candidate({ company: "Beispiel GmbH" }), other] }, log)
+    for (const domain of ["beispiel-vertrieb.de", "muster.example"]) await approve(store, "dsb-agenturen", domain, "lead", "johannes")
+    await importProposals(store, {
+      campaign: "dsb-agenturen", agent: "claude", proposals: [
+        { domain: "beispiel-vertrieb.de", ...proposal(), slug: "beispiel" },
+        { domain: "muster.example", ...proposal(), slug: "muster" },
+      ],
+    }, log)
+    const messages: string[] = []
+    const { deps } = fakeDeps({ setupPages: (seed) => setupPages(seed, directus), log: (line) => messages.push(line) })
+    await advance(store, deps, "dsb-agenturen")
+    const failed = leads.get("beispiel-vertrieb.de")!
+    expect(failed).toMatchObject({ state: "failed", resume_state: "researched", slug: "beispiel" })
+    if (failure === "environment") {
+      expect(failed.state_reason).toContain(`Umgebung „${otherEnvironment}“`)
+      expect(failed.state_reason).toContain(`Umgebung „${environment}“`)
+    } else {
+      expect(failed.state_reason).toContain("environment")
+      expect(failed.state_reason).toContain("Lese- und Schreibrecht")
+    }
+    expect(messages.some((line) => line.includes(failed.state_reason!))).toBe(true)
+    expect(leads.get("muster.example")).toMatchObject({ state: "page_ready", slug: "muster" })
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false)
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/items/landingpages").map((c) => c.body.slug)).toEqual([directusSlug("muster", environment)])
+    const keys = calls.filter((c) => c.method === "POST" && c.path === "/items/landingpages_keys")
+    expect(keys).toHaveLength(environment === "test" ? 1 : 2)
+    expect(keys.every((c) => c.body.landingpage === 4)).toBe(true)
   })
 
   it("hashes are stable", () => expect(sha256("a")).toHaveLength(64))

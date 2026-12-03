@@ -63,6 +63,21 @@ npm run acq -- status <kampagne>          # Zustand aller Leads (acq.lead_overvi
 
 Freigaben gibt es auf der Befehlszeile bewusst nicht: Die gibt nur ein Mensch in der App.
 
+Testkampagnen legen Seiten in derselben Directus-Collection unter `<slug>-test` mit `environment = test` an;
+die Brief-URL verwendet ebenfalls diesen Slug. Echtkampagnen behalten `<slug>` und setzen bei neuen Seiten
+`environment = production`. Lead und Vorschlag behalten in beiden Fällen ihren ursprünglichen Slug.
+Directus-Slugs dürfen einschließlich der Test-Endung höchstens 60 Zeichen lang sein; `import-proposals` prüft das.
+Das optionale Feld `landingpages.environment` (Text/Auswahl `test`/`production`, ohne Standardwert) muss ein Mensch
+in Directus anlegen und dem App-Token Lese- und Schreibrecht darauf geben. Eine Ablehnung meldet die Kette am betroffenen Lead.
+
+Ein Slug in Directus gehört zu genau einer Kampagne und Umgebung. Gehört eine vorhandene Seite zu einer anderen Kampagne,
+bleiben ihre Texte und Schlüssel unverändert; nur der betroffene Lead wird mit Slug und fremdem Kampagnenschlüssel
+als `failed` markiert. Die übrigen Leads laufen weiter. Für diesen Lead einen neuen Vorschlag mit anderem Slug
+(etwa `beispiel-neu` statt `beispiel`) über `import-proposals` einlesen und die Kette erneut starten.
+Eine andere Umgebung führt ebenfalls nur beim betroffenen Lead zum Abbruch; Altseiten ohne `environment` gelten als `production`.
+Seiten der eigenen Kampagne und Umgebung behalten beim Aktualisieren ihren Status, ihre Umgebung und ihre Schlüssel;
+gedruckte QR-Codes bleiben gültig.
+
 Leads und Seitentexte liefert ein Agent mit dem Skill `.claude/skills/b2b-postal-acquisition` (Recherche,
 Belege, Dateiformate). Seine Dateien liegen unter `data/<kampagne>/` und werden nie committet.
 
