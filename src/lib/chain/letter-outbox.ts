@@ -76,11 +76,29 @@ export async function uploadLetter({ store, pingen, campaign, slug, company, pdf
   }
 }
 
-/** Hands created sandbox letters to Pingen's (staging) dispatch. Never touches other states. */
+/** Pingen-Status, ab denen ein Brief abgeschickt ist (nicht mehr Entwurf). */
+export const PINGEN_DISPATCHED_STATUSES = new Set(["submitted", "accepted", "printing", "processing", "sent", "undeliverable"])
+
+/** Fehler nach einem von Pingen angenommenen Abschicken: Nur das Speichern in der Datenbank ist gescheitert. */
+export class RecordAfterSendError extends Error {}
+
+/**
+ * Hands a created sandbox letter to Pingen's (staging) dispatch. Never touches other states.
+ * Fragt Pingen vorher nach dem Status: Ist der Brief dort schon abgeschickt (etwa weil nach einem früheren Abschicken
+ * das Speichern scheiterte, oder ein zweiter Klick schneller war), wird nur `submitted` nachgetragen und nicht erneut
+ * abgeschickt. Alle anderen Status (Entwurf, in Prüfung, …) gehen wie bisher an Pingen; Pingen lehnt Ungültiges selbst ab.
+ */
 export async function submitSandboxLetter({ store, pingen, letter }: { store: OutboxStore; pingen: PingenClient; letter: LetterRow }) {
   if (letter.environment !== "sandbox" || letter.status !== "created" || !letter.provider_letter_id) return letter
+  const current = await pingen.getLetter(letter.provider_letter_id)
+  if (PINGEN_DISPATCHED_STATUSES.has(current.status)) return store.record(letter.id, "submitted", { providerStatus: current.status })
   const sent = await pingen.sendLetter(letter.provider_letter_id)
-  return store.record(letter.id, "submitted", { providerStatus: sent.status })
+  try {
+    return await store.record(letter.id, "submitted", { providerStatus: sent.status })
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new RecordAfterSendError(`Pingen hat den Brief angenommen, Speichern fehlgeschlagen (${detail}). Erneut abschicken trägt den Status nach, ohne den Brief noch einmal zu schicken.`)
+  }
 }
 
 export type SubmitResult = { slug: string; company: string; action: "submitted" | "failed"; providerStatus?: string; error?: string }
@@ -89,6 +107,7 @@ export type SubmitResult = { slug: string; company: string; action: "submitted" 
  * Schickt alle Sandbox-Briefe einer Kampagne ab, die bei Pingen (Staging) als Entwurf liegen (`created`).
  * Ein Fehler bei einem Brief hält die übrigen nicht auf; der Brief bleibt `created`, der Fehler steht in last_error
  * (acq.record_letter protokolliert `failed` nach `created` nur, ohne den Status zu ändern).
+ * Gegen gleichzeitiges Abschicken sperrt der Aufrufer die Kampagne (submitTestLetters).
  */
 export async function submitCampaignLetters({ store, pingen, campaign }: { store: OutboxStore; pingen: () => PingenClient; campaign: string }): Promise<SubmitResult[]> {
   const letters = (await store.list(campaign, "sandbox")).filter((l) => l.environment === "sandbox" && l.status === "created" && l.provider_letter_id)
