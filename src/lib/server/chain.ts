@@ -114,9 +114,6 @@ export function chainDeps(
     async buildLetters(seed) {
       const letter = LetterSettingsSchema.parse(seed.letter)
       const purpose = letterKeyPurpose(seed.environment)
-      // Nach der Umstellung Test → Echt haben schon angelegte Seiten nur den Schlüssel „test“. setupPages legt
-      // fehlende Schlüssel „brief“ an und lässt vorhandene Schlüssel stehen; die Texte stammen aus der freigegebenen Revision.
-      if (seed.environment === "production") await m.setupPages(seed, directus())
       const urls = await m.briefUrls(seed.pages.map((p) => p.slug), directus(), purpose)
       const missing = seed.pages.filter((p) => !urls.has(p.slug)).map((p) => p.slug)
       if (missing.length) {

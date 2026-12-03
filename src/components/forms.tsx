@@ -2,7 +2,7 @@
 
 import { useActionState } from "react"
 import {
-  approveInterestBalancingVersion, changeCampaignEnvironment, login, runCampaignChain, submitCampaignTestLetters, runIntegrationTest, saveCampaign, saveIntegrationSettings, uploadInterestBalancing, type FormState,
+  approveInterestBalancingVersion, login, runCampaignChain, submitCampaignTestLetters, runIntegrationTest, saveCampaign, saveIntegrationSettings, uploadInterestBalancing, type FormState,
 } from "@/app/actions"
 import { CAMPAIGN_ENVIRONMENT_LABELS, OFFERS, type CampaignEnvironment, type CampaignInput } from "@/lib/campaigns"
 import { INTEREST_BALANCING_ACCEPT } from "@/lib/interest-balancing"
@@ -75,33 +75,6 @@ export function CampaignForm({ campaign }: { campaign?: CampaignInput }) {
       <div className="row"><button disabled={pending}>{campaign ? "Speichern" : "Kampagne anlegen"}</button></div>
       <Status state={state} />
     </form>
-  )
-}
-
-export function CampaignEnvironmentForm({ campaign, environment, hasLetters }: { campaign: string; environment: CampaignEnvironment; hasLetters: boolean }) {
-  const [state, action, pending] = useActionState(changeCampaignEnvironment, {})
-  const target = environment === "test" ? "production" : "test"
-  const label = CAMPAIGN_ENVIRONMENT_LABELS[target]
-  if (environment === "production" && hasLetters) {
-    return <p className="muted">Ein Rückweg auf Test ist gesperrt: Diese Kampagne hat bereits Briefe in der Outbox.</p>
-  }
-  return (
-    <details>
-      <summary>Auf {label} umstellen</summary>
-      <form action={action} className="stack">
-        <input type="hidden" name="campaign" value={campaign} />
-        <input type="hidden" name="environment" value={target} />
-        <p>{target === "production"
-          ? "Die Kampagne wird als Echtbetrieb geführt. Sobald Briefe in der Outbox liegen, ist der Rückweg auf Test gesperrt. Die Pingen-Einstellung wird dadurch nicht geändert."
-          : "Die Kampagne wird wieder als Test geführt. Das ist nur möglich, solange keine Briefe in der Outbox liegen."}</p>
-        <label className="confirmation">
-          <input type="checkbox" name="confirmEnvironment" value={target} required />
-          Ich bestätige die Umstellung dieser Kampagne auf „{label}“.
-        </label>
-        <div className="row"><button type="submit" className={target === "production" ? "danger" : "secondary"} disabled={pending}>{pending ? "Stelle um …" : `Auf ${label} umstellen`}</button></div>
-        <Status state={state} />
-      </form>
-    </details>
   )
 }
 

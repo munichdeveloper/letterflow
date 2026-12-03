@@ -93,20 +93,10 @@ describe("chainDeps", () => {
     expect(f.modules.briefUrls).toHaveBeenCalledWith(["beispiel-gmbh", "muster-ag"], expect.anything(), "test")
   })
 
-  it("buildLetters legt bei Echtkampagnen fehlende Schlüssel „brief“ an, bevor die URLs gelesen werden", async () => {
-    // Nach der Umstellung Test → Echt haben Seiten aus der Testphase nur den Schlüssel „test“.
+  it("buildLetters legt keine Seiten oder Schlüssel an", async () => {
     const f = fakes()
     const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
     await deps.buildLetters(seed)
-    expect(f.modules.setupPages).toHaveBeenCalledWith(seed, expect.objectContaining({ collection: "landingpages" }))
-    const setupOrder = (f.modules.setupPages as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]
-    const urlsOrder = (f.modules.briefUrls as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]
-    expect(setupOrder).toBeLessThan(urlsOrder)
-  })
-
-  it("buildLetters ruft bei Testkampagnen setupPages nicht auf", async () => {
-    const f = fakes()
-    const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
     await deps.buildLetters({ ...seed, environment: "test" })
     expect(f.modules.setupPages).not.toHaveBeenCalled()
   })
