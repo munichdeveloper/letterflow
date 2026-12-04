@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { LeadDecision } from "@/components/decision"
+import { LandingPageLink } from "@/components/landing-page-link"
 import { letterAddress } from "@/lib/acq/rules"
 import { canReject, canResume, STAGE_FOR_STATE, STAGE_LABELS } from "@/lib/approvals"
 import { STATE_LABELS } from "@/lib/campaigns"
@@ -7,6 +8,7 @@ import { interestBalancingLabel, isInterestBalancingApproved } from "@/lib/inter
 import { formatEvidenceSourceUrl, REVIEW_TABS, reviewSideCards, reviewTab, TAB_LABELS, type ReviewTab } from "@/lib/inbox-review"
 import { letterBodyBlocks } from "@/lib/letter-body"
 import type { getCampaign, leadDetail } from "@/lib/server/queries"
+import type { LandingPagePreview } from "@/lib/server/landing-page-preview"
 
 type Campaign = NonNullable<Awaited<ReturnType<typeof getCampaign>>>
 type Detail = NonNullable<Awaited<ReturnType<typeof leadDetail>>>
@@ -14,9 +16,10 @@ type Detail = NonNullable<Awaited<ReturnType<typeof leadDetail>>>
 const time = (d: Date | string) => new Date(d).toLocaleString("de-DE", { timeZone: "Europe/Berlin" })
 
 /** Rechte Seite des Posteingangs: Reiter, Inhalt, Belege-Karten und Aktionsleiste für den gewählten Vorgang. */
-export function InboxDetail({ campaign, detail, tab: requested, tabHref, nextHref }: {
+export function InboxDetail({ campaign, detail, pagePreview, tab: requested, tabHref, nextHref }: {
   campaign: Campaign
   detail: Detail
+  pagePreview?: LandingPagePreview | null
   tab?: string | null
   tabHref: (tab: ReviewTab) => string
   nextHref: string
@@ -75,20 +78,23 @@ export function InboxDetail({ campaign, detail, tab: requested, tabHref, nextHre
             </>
           )}
           {tab === "seite" && (
-            proposal ? (
-              <div className="browser">
-                <div className="url">{lead.slug ? `/${lead.slug}` : "/"}</div>
-                <div className="body">
-                  <h3 style={{ marginTop: 0 }}>{page?.headline}</h3>
-                  <p>{page?.intro}</p>
-                  {page?.observations?.map((o: { text: string; evidenceRef: string }, i: number) => (
-                    <div className="obs" key={i}>{o.text} <span className="ref">{o.evidenceRef}</span></div>
-                  ))}
-                  {page?.proposal?.length > 0 && <ul>{page.proposal.map((p: string, i: number) => <li key={i}>{p}</li>)}</ul>}
-                  <div className="muted">Angebot: {page?.offer ?? campaign.offer} · erstellt von {proposal.created_by}, {time(proposal.created_at)}</div>
+            <>
+              {pagePreview && <LandingPageLink preview={pagePreview} />}
+              {proposal ? (
+                <div className="browser">
+                  <div className="url">{lead.slug ? `/${lead.slug}` : "/"}</div>
+                  <div className="body">
+                    <h3 style={{ marginTop: 0 }}>{page?.headline}</h3>
+                    <p>{page?.intro}</p>
+                    {page?.observations?.map((o: { text: string; evidenceRef: string }, i: number) => (
+                      <div className="obs" key={i}>{o.text} <span className="ref">{o.evidenceRef}</span></div>
+                    ))}
+                    {page?.proposal?.length > 0 && <ul>{page.proposal.map((p: string, i: number) => <li key={i}>{p}</li>)}</ul>}
+                    <div className="muted">Angebot: {page?.offer ?? campaign.offer} · erstellt von {proposal.created_by}, {time(proposal.created_at)}</div>
+                  </div>
                 </div>
-              </div>
-            ) : <p className="muted">Noch kein Seitentext.</p>
+              ) : <p className="muted">Noch kein Seitentext.</p>}
+            </>
           )}
           {tab === "belege" && (
             <div className="scroll">

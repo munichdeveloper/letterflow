@@ -146,16 +146,27 @@ export async function setupPages(seed: Seed, deps: DirectusDeps): Promise<void> 
   }
 }
 
-/** Directus-Slug → URL mit dem aktiven Schlüssel des Zwecks; Slugs vorher mit directusSlug ableiten. */
-export async function briefUrls(slugs: string[], deps: DirectusDeps, purpose: LandingKeyPurpose = "brief"): Promise<Map<string, string>> {
+/** Directus-Slug → URL mit aktivem Schlüssel des Zwecks (Slugs vorher mit directusSlug ableiten); optional auf die Kampagne und Firma der geprüften Seite begrenzt. */
+export async function briefUrls(
+  slugs: string[],
+  deps: DirectusDeps,
+  purpose: LandingKeyPurpose = "brief",
+  page?: { campaign: string; company: string },
+): Promise<Map<string, string>> {
   assertDeps(deps)
   const wanted = new Set(slugs)
   const urls = new Map<string, string>()
   if (!wanted.size) return urls
   const params = new URLSearchParams({ "filter[purpose][_eq]": purpose, "filter[active][_eq]": "true", fields: "access_key,landingpage.slug", limit: "-1" })
+  if (page) {
+    params.set("filter[landingpage][campaign][_eq]", page.campaign)
+    params.set("filter[landingpage][company][_eq]", page.company)
+    params.set("fields", "access_key,landingpage.slug,landingpage.campaign,landingpage.company")
+  }
   const { data } = await api(deps, "GET", `/items/${deps.collection}_keys?${params.toString()}`)
   for (const row of data ?? []) {
     const slug = row.landingpage?.slug
+    if (page && (row.landingpage?.campaign !== page.campaign || row.landingpage?.company !== page.company)) continue
     if (wanted.has(slug) && isValidLandingSlug(slug) && isValidLandingKey(row.access_key) && !urls.has(slug)) {
       urls.set(slug, landingPageUrl(deps.siteUrl, slug, row.access_key))
     }
