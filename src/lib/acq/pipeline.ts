@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { directusSlug, isValidLandingSlug, LandingSlugConflictError } from "@/lib/chain/directus-pages"
 import { LeadBatchSchema, ProposalBatchSchema, ProposalSchema, type Proposal } from "./contracts"
 import { checkLead, checkProposal, letterAddress } from "./rules"
 import { PRIVACY_MAX, type Contact, type PrivacyScore } from "./privacy"
@@ -107,9 +108,17 @@ export async function importProposals(store: AcqStore, input: unknown, log: (lin
     const proposal = ProposalSchema.parse(raw)
     const lead = await store.leadByDomain(campaign.id, domain)
     if (!lead) { summary.refused++; log(`✗ ${domain}: kein Lead in ${campaign.key}`); continue }
-    if (!["approved", "researched", "page_ready", "page_approved", "letter_ready", "letter_approved"].includes(lead.state)) {
+    // Only a campaign collision releases the slug after page setup failed. Other failures keep their slug.
+    const retrySlugConflict = lead.state === "failed" && lead.resume_state === "researched" && lead.slug === null
+    if (!retrySlugConflict && !["approved", "researched", "page_ready", "page_approved", "letter_ready", "letter_approved"].includes(lead.state)) {
       summary.refused++
       log(`✗ ${domain}: Zustand ${lead.state} – erst nach Freigabe des Leads, vor dem Versand`)
+      continue
+    }
+    const slug = directusSlug(proposal.slug, campaign.environment)
+    if (!isValidLandingSlug(slug)) {
+      summary.refused++
+      log(`✗ ${domain}: Directus-Slug „${slug}“ ist ungültig: höchstens 60 Zeichen${campaign.environment === "test" ? " einschließlich der Endung „-test“ für Testkampagnen" : ""}, nur Kleinbuchstaben, Ziffern und einzelne Bindestriche.`)
       continue
     }
     if (lead.slug && lead.slug !== proposal.slug) { summary.refused++; log(`✗ ${domain}: Slug ist schon ${lead.slug}`); continue }
@@ -117,6 +126,10 @@ export async function importProposals(store: AcqStore, input: unknown, log: (lin
     if (problems.length) { summary.refused++; log(`✗ ${domain}: ${problems.join(" | ")}`); continue }
     const before = await store.latestProposal(lead.id)
     await store.setSlug(lead.id, proposal.slug)
+    if (retrySlugConflict) {
+      const resumed = await store.transition(lead.id, "researched", SYSTEM, "Neuer Vorschlag nach Slug-Konflikt")
+      if (resumed.state !== "researched") { summary.refused++; log(`✗ ${domain}: ${resumed.state}`); continue }
+    }
     const row = await store.addProposal(lead.id, proposal, proposalHash(proposal), `agent:${batch.agent}`)
     if (before && before.revision === row.revision) { summary.unchanged++; log(`= ${domain}: unverändert (Revision ${row.revision})`) }
     else { summary.stored++; log(`✓ ${domain}: Revision ${row.revision} gespeichert`) }
@@ -167,17 +180,16 @@ export async function advance(store: AcqStore, deps: ChainDeps, campaignKey: str
   }
 
   // 1. Seitenbeschreibung liegt vor → Seite in Directus
-  const researched = await store.leads(campaign.id, ["researched"])
-  if (researched.length) {
+  for (const lead of await store.leads(campaign.id, ["researched"])) {
     try {
-      await deps.setupPages(await seedFor(store, campaign, researched, false))
-      for (const lead of researched) {
-        const proposal = await store.latestProposal(lead.id)
-        await store.transition(lead.id, "page_ready", SYSTEM, null, { revision: proposal!.revision })
-        deps.log(`→ ${lead.domain}: Seite angelegt (Revision ${proposal!.revision}), wartet auf Freigabe`)
-      }
+      await deps.setupPages(await seedFor(store, campaign, [lead], false))
+      const proposal = await store.latestProposal(lead.id)
+      await store.transition(lead.id, "page_ready", SYSTEM, null, { revision: proposal!.revision })
+      deps.log(`→ ${lead.domain}: Seite angelegt (Revision ${proposal!.revision}), wartet auf Freigabe`)
     } catch (error) {
-      for (const lead of researched) await fail(lead, error)
+      await fail(lead, error)
+      // No page of this campaign owns that slug. Release it so import-proposals can choose another.
+      if (error instanceof LandingSlugConflictError) await store.setSlug(lead.id, null)
     }
   }
 

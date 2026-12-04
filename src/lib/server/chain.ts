@@ -6,7 +6,7 @@ import { advance, type CampaignEnvironment, type ChainDeps, type UploadOutcome }
 import { jevPrivacyScore } from "@/lib/acq/privacy"
 import { sqlAcqStore } from "@/lib/acq/store"
 import { LetterSettingsSchema } from "@/lib/campaigns"
-import { briefUrls, letterKeyPurpose, setupPages, type DirectusDeps } from "@/lib/chain/directus-pages"
+import { briefUrls, directusSlug, letterKeyPurpose, setupPages, type DirectusDeps } from "@/lib/chain/directus-pages"
 import { sqlOutboxStore, syncLetter, uploadLetter, type OutboxStore } from "@/lib/chain/letter-outbox"
 import { buildLetterPdf } from "@/lib/chain/letter-pdf"
 import { createPingenClient, pingenConfig, type PingenClient } from "@/lib/chain/pingen"
@@ -114,8 +114,9 @@ export function chainDeps(
     async buildLetters(seed) {
       const letter = LetterSettingsSchema.parse(seed.letter)
       const purpose = letterKeyPurpose(seed.environment)
-      const urls = await m.briefUrls(seed.pages.map((p) => p.slug), directus(), purpose)
-      const missing = seed.pages.filter((p) => !urls.has(p.slug)).map((p) => p.slug)
+      const pageSlug = (slug: string) => directusSlug(slug, seed.environment)
+      const urls = await m.briefUrls(seed.pages.map((p) => pageSlug(p.slug)), directus(), purpose)
+      const missing = seed.pages.filter((p) => !urls.has(pageSlug(p.slug))).map((p) => pageSlug(p.slug))
       if (missing.length) {
         throw new Error(`Keine Brief-URL für ${missing.join(", ")}: In Directus fehlt die Seite oder ihr aktiver Schlüssel „${purpose}“.`)
       }
@@ -124,7 +125,7 @@ export function chainDeps(
       const pdfs = new Map<string, Uint8Array>()
       for (const page of seed.pages) {
         const { id } = await lead(seed.campaign, page.slug)
-        const pdf = await m.buildLetterPdf({ letter, page, url: urls.get(page.slug)!, date })
+        const pdf = await m.buildLetterPdf({ letter, page, url: urls.get(pageSlug(page.slug))!, date })
         await m.saveLetterPdf(id, pdf, CHAIN_ACTOR)
         pdfs.set(page.slug, pdf)
       }

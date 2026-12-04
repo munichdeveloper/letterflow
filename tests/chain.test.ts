@@ -50,7 +50,7 @@ function fakes(options: { urls?: string[] } = {}) {
   let built = 0
   const modules: Partial<ChainModules> = {
     now: () => new Date("2026-11-20T10:00:00Z"),
-    leadBySlug: async (campaign, slug) => (campaign === seed.campaign ? leads.get(slug) : undefined),
+    leadBySlug: vi.fn(async (campaign: string, slug: string) => (campaign === seed.campaign ? leads.get(slug) : undefined)),
     setupPages: vi.fn(async () => {}),
     briefUrls: vi.fn(async (slugs: string[]) =>
       new Map(slugs.filter((s) => (options.urls ?? slugs).includes(s)).map((s) => [s, `https://www.example.de/fuer/${s}?k=abcdefghijklmnop`]))),
@@ -89,8 +89,16 @@ describe("chainDeps", () => {
   it("buildLetters nimmt bei einer Testkampagne den Schlüssel „test“ in den Brief", async () => {
     const f = fakes()
     const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
-    await deps.buildLetters({ ...seed, environment: "test" })
-    expect(f.modules.briefUrls).toHaveBeenCalledWith(["beispiel-gmbh", "muster-ag"], expect.anything(), "test")
+    const pdfs = await deps.buildLetters({ ...seed, environment: "test" })
+    expect(f.modules.briefUrls).toHaveBeenCalledWith(["beispiel-gmbh-test", "muster-ag-test"], expect.anything(), "test")
+    expect(f.modules.buildLetterPdf).toHaveBeenCalledWith(expect.objectContaining({
+      page: expect.objectContaining({ slug: "beispiel-gmbh" }),
+      url: "https://www.example.de/fuer/beispiel-gmbh-test?k=abcdefghijklmnop",
+    }))
+    expect(f.modules.leadBySlug).toHaveBeenCalledWith(seed.campaign, "beispiel-gmbh")
+    expect([...pdfs.keys()]).toEqual(["beispiel-gmbh", "muster-ag"])
+    expect(f.stored.get(`lead-1/${hash(pdfs.get("beispiel-gmbh")!)}`)).toEqual(pdfs.get("beispiel-gmbh"))
+    expect(f.stored.get(`lead-2/${hash(pdfs.get("muster-ag")!)}`)).toEqual(pdfs.get("muster-ag"))
   })
 
   it("buildLetters legt keine Seiten oder Schlüssel an", async () => {
@@ -121,6 +129,14 @@ describe("chainDeps", () => {
     const f = fakes({ urls: ["beispiel-gmbh"] })
     const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
     await expect(deps.buildLetters(seed)).rejects.toThrow(/Keine Brief-URL für muster-ag.*Schlüssel „brief“/)
+    expect(f.modules.buildLetterPdf).not.toHaveBeenCalled()
+    expect(f.modules.saveLetterPdf).not.toHaveBeenCalled()
+  })
+
+  it("verwendet bei Testbriefen niemals die URL des unveränderten Lead-Slugs", async () => {
+    const f = fakes({ urls: ["beispiel-gmbh", "muster-ag"] })
+    const deps = chainDeps(sql, integrations, env, { modules: f.modules, log: () => {} })
+    await expect(deps.buildLetters({ ...seed, environment: "test" })).rejects.toThrow(/Keine Brief-URL für beispiel-gmbh-test, muster-ag-test.*Schlüssel „test“/)
     expect(f.modules.buildLetterPdf).not.toHaveBeenCalled()
     expect(f.modules.saveLetterPdf).not.toHaveBeenCalled()
   })
