@@ -1,12 +1,14 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { LeadDecision } from "@/components/decision"
+import { LandingPageLink } from "@/components/landing-page-link"
 import { Shell } from "@/components/shell"
 import { letterAddress } from "@/lib/acq/rules"
 import { canReject, canResume, STAGE_FOR_STATE, STAGE_LABELS } from "@/lib/approvals"
 import { STATE_LABELS, WAITING_FOR_HUMAN } from "@/lib/campaigns"
 import { interestBalancingLabel, isInterestBalancingApproved } from "@/lib/interest-balancing"
 import { getCampaign, leadDetail } from "@/lib/server/queries"
+import { getLandingPagePreview } from "@/lib/server/landing-page-preview"
 import { requireUser } from "@/lib/server/session"
 
 export const dynamic = "force-dynamic"
@@ -22,6 +24,7 @@ export default async function LeadPage({ params }: { params: Promise<{ key: stri
   const stage = STAGE_FOR_STATE[lead.state]
   const page = proposal?.content?.page
   const letter = proposal?.content?.letter
+  const pagePreview = proposal ? await getLandingPagePreview(lead, campaign.environment) : null
   const missingBalancing = stage === "letter" && !isInterestBalancingApproved(campaign.interest_balancing)
 
   return (
@@ -83,6 +86,7 @@ export default async function LeadPage({ params }: { params: Promise<{ key: stri
       {proposal && (
         <>
           <h2>Seite (Revision {proposal.revision}{lead.approved_revision ? `, freigegeben: ${lead.approved_revision}` : ""})</h2>
+          {pagePreview && <LandingPageLink preview={pagePreview} />}
           <div className="card">
             {lead.slug && <div className="muted">/{lead.slug}</div>}
             <h3 style={{ marginTop: 4 }}>{page?.headline}</h3>
