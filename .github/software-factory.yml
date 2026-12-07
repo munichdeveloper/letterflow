@@ -135,6 +135,9 @@ merge:
     enabled: true
     mode: enforce
     autoMergeUpTo: high
+    # Johannes 2026-12-07 (SF #466): from high up, a model checks for objections; none found -> merge without approval.
+    # This includes the migrations area below (Johannes 2026-12-07: letterflow runs like every other repository).
+    objectionCheckFrom: high
     assessor:
       provider: openai
     # Johannes 2026-11-29: the deploy applies migrations on its own (compose service migrate, PR #81), so every schema
