@@ -182,7 +182,9 @@ acceptance:
     usernameEnv: SF_ACCEPTANCE_1465464184_USERNAME
     passwordEnv: SF_ACCEPTANCE_1465464184_PASSWORD
   maxTasksPerDay: 5
-  notes: "Test instance (yellow band 'Testumgebung'), invented data only. Approvals are allowed here when a feature needs them to be checked (Pingen staging, no real letters). Never enter real company or personal data."
+  notes: "Test instance (yellow band 'Testumgebung'), invented data only.
+    Approvals are allowed here when a feature needs them to be checked (Pingen
+    staging, no real letters). Never enter real company or personal data."
 
 # Model router (Johannes, 2026-11-19, SF 0.16.0): TypeSafe Jev picks model and effort per call from these candidates.
 # Without the broker's OpenRouter key, or on low confidence, the configured models run and Slack reports it.
