@@ -181,6 +181,10 @@ acceptance:
   login:
     usernameEnv: SF_ACCEPTANCE_1465464184_USERNAME
     passwordEnv: SF_ACCEPTANCE_1465464184_PASSWORD
+  # Johannes 2026-12-12/13 (SF #709): read-only test DB for backend criteria (role sf_abnahme, SELECT on acq only).
+  database:
+    urlEnv: SF_ACCEPTANCE_1465464184_DATABASE_URL
+    schemas: [acq]
   maxTasksPerDay: 5
   notes: "Test instance (yellow band 'Testumgebung'), invented data only.
     Approvals are allowed here when a feature needs them to be checked (Pingen
