@@ -188,7 +188,11 @@ acceptance:
   maxTasksPerDay: 5
   notes: "Test instance (yellow band 'Testumgebung'), invented data only.
     Approvals are allowed here when a feature needs them to be checked (Pingen
-    staging, no real letters). Never enter real company or personal data."
+    staging, no real letters). Never enter real company or personal data.
+    Johannes 2026-12-16: if a check needs a landing page in Directus (test slug
+    <slug>-test with an active test key) and none exists, create it yourself
+    through the app, e.g. with the chain run on the campaign page of a test
+    campaign, then continue the check."
 
 # Model router (Johannes, 2026-11-19, SF 0.16.0): TypeSafe Jev picks model and effort per call from these candidates.
 # Without the broker's OpenRouter key, or on low confidence, the configured models run and Slack reports it.
