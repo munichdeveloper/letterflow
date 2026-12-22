@@ -55,24 +55,24 @@ workers:
     enabled: true
     agents:
       - agent: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: medium
       - agent: codex
         model: gpt-6.1-sol
         reasoningEffort: high
       - agent: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: medium
         credential: subscription
     retryAgents:
       - agent: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: high
       - agent: codex
         model: gpt-6.1-sol
         reasoningEffort: high
       - agent: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: high
         credential: subscription
     validationWorkflow: null
@@ -225,37 +225,37 @@ router:
           or a small UI tweak."
       - id: sonnet-low
         agent: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: low
         description: "Routine contained change with clear acceptance criteria and little
           reasoning needed."
       - id: sonnet-medium
         agent: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: medium
         description: "Clearly specified, contained changes in one area; bug fixes, small
           features, texts, tests."
       - id: sonnet-high
         agent: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: high
         description: "Medium feature touching a few files, or a bug whose cause still
           has to be found."
       - id: opus-low
         agent: claude
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         reasoningEffort: low
         description: "Broad but well understood change where judgement matters more than
           deep reasoning."
       - id: opus-medium
         agent: claude
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         reasoningEffort: medium
         description: "Changes across several modules or a non-trivial feature with some
           design decisions."
       - id: opus-high
         agent: claude
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         reasoningEffort: high
         description: "New architecture, migrations, security, concurrency or hard
           debugging across modules."
@@ -290,32 +290,32 @@ router:
         description: "Small pull requests where a mistake would still be easy to spot."
       - id: sonnet-low
         provider: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: low
         description: "Routine pull requests of a few files with low behavioural impact."
       - id: sonnet-medium
         provider: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: medium
         description: "Small to medium pull requests with few files and a clear purpose."
       - id: sonnet-high
         provider: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: high
         description: "Medium pull requests that change behaviour in several files."
       - id: opus-low
         provider: claude
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         reasoningEffort: low
         description: "Large but mechanical pull requests, e.g. renames across many files."
       - id: opus-medium
         provider: claude
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         reasoningEffort: medium
         description: "Large pull requests or ones touching shared modules."
       - id: opus-high
         provider: claude
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         reasoningEffort: high
         description: "Security, authentication, payments, data migrations, deployment or
           concurrency changes."
@@ -338,32 +338,32 @@ router:
         description: "Small pull requests where a mistake would still be easy to spot."
       - id: sonnet-low
         provider: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: low
         description: "Routine pull requests of a few files with low behavioural impact."
       - id: sonnet-medium
         provider: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: medium
         description: "Small to medium pull requests with few files and a clear purpose."
       - id: sonnet-high
         provider: claude
-        model: claude-sonnet-5-5
+        model: claude-sonnet-5-6
         reasoningEffort: high
         description: "Medium pull requests that change behaviour in several files."
       - id: opus-low
         provider: claude
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         reasoningEffort: low
         description: "Large but mechanical pull requests, e.g. renames across many files."
       - id: opus-medium
         provider: claude
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         reasoningEffort: medium
         description: "Large pull requests or ones touching shared modules."
       - id: opus-high
         provider: claude
-        model: claude-opus-5-5
+        model: claude-opus-5-6
         reasoningEffort: high
         description: "Security, authentication, payments, data migrations, deployment or
           concurrency changes."
