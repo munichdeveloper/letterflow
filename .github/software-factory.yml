@@ -186,6 +186,8 @@ acceptance:
     urlEnv: SF_ACCEPTANCE_1465464184_DATABASE_URL
     schemas: [ acq ]
   maxTasksPerDay: 5
+  # Johannes 2026-12-18 (SF #893, live since 0.42.0): the agent may create and change its own test data in the test instance.
+  testData: may-change
   notes: "Test instance (yellow band 'Testumgebung'), invented data only.
     Approvals are allowed here when a feature needs them to be checked (Pingen
     staging, no real letters). Never enter real company or personal data.
